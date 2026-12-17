@@ -12,6 +12,16 @@ The app has five tabs. Buddy, the mascot, gives a tip in plain language at each 
    - Offline, it checks the VIN's format and check digit and reads the year and make.
    - Online, NHTSA's free vPIC service fills in the model, engine, drive and fuel. It rarely includes the transmission, so you're asked to confirm it.
    - **Known issues for this car** lists traps for that model and year (34 rules in `js/data/gotchas.js`). **Your plan** shows your progress through the four steps.
+   - **Before you go** (step 0 in **Your plan**, free) opens the seller-questions and Scam Shield screen:
+     - **Ask the seller first**: questions picked for this car (transmission fluid, timing belt by mileage, AWD, rust by age, battery for EVs and hybrids, and one per known issue). Untick the ones you don't need, then copy, share or text the message. A note under each question says what a worrying answer sounds like; it's for you only and isn't sent. After sending, you can write their answers down, and they appear in the report.
+     - **Scam Shield**: paste the ad or the seller's messages. Checking happens on the phone, and it flags:
+       - classic scam phrases (shipping, "deployed overseas", gift cards, wires, crypto, fake escrow, deposits, verification codes)
+       - signs of a curbsider (an unlicensed dealer posing as a private seller)
+       - a price far below your listings
+       - a VIN, year or mileage in the ad that doesn't match the car
+       - **Check in person** answers (ID matches the ownership, VIN matches the papers, lien and stolen checks)
+
+       A photo link from the ad gets Google Lens and TinEye reverse-search links. Links to official stolen-vehicle and lien checks (CPIC, Ontario UVIP, NICB, NMVTIS) and safe-payment tips round it out. The risk level shows in **Your plan** and the report. It does not change the condition score.
 2. **Inspect**: a walkaround covering paperwork, body, tires and brakes, underbody, engine bay and cabin. Mark each check **Looks good / Problem / Skip**.
    - Tap **?** for what to look at and why.
    - For a problem, pick what you found, then add a note and photos. Photos are stored on the phone only.
@@ -39,6 +49,7 @@ The app has five tabs. Buddy, the mascot, gives a tip in plain language at each 
 | Free | With a pass |
 |---|---|
 | VIN lookup, car details | — |
+| Seller questions, Scam Shield, official stolen/lien check links | — |
 | Computer check: codes, erased-code detection, VIN match | Repair ranges for each trouble code |
 | First known issue in full; the others' titles and severity | All known issues with typical repair costs |
 | Full walkaround and drive checklists, photos, notes | Repair estimate for every problem (editable) |
@@ -96,11 +107,12 @@ There are no accounts: a purchase gives a signed token, and the app checks it. W
 | `js/store.js` | localStorage for appraisals and settings; IndexedDB for photos |
 | `js/market.js` | Fair price from comparable listings (mileage fit or median), price verdict, search links |
 | `js/pass.js`, `js/config.js` | Passes: checking the signed token, checkout links, demo mode; shop settings |
+| `js/shield.js` | Seller questions, message builder, listing parser, scam phrases, risk assessment, official lookups |
 | `js/ui.js` | Buddy mascot, icons, progress rings |
 | `js/obd.js`, `js/data/dtc.js` | OBD2 over Web Bluetooth: ELM327 session, response parsers, scan, analysis, simulator; trouble-code meanings |
 | `server/claim-worker.js`, `tools/make-keys.js` | Payment claim endpoint and signing-key generator |
 | `STRATEGY.md` | Competitors, business model, pricing, growth and roadmap |
-| `js/app.js` | The screens (Home, Inspect, Drive, Price, Report) and the paywall |
+| `js/app.js` | The screens (Home, Before you go, Inspect, Drive, Price, Report) and the paywall |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and installation (`tools/make-icons.py` redraws the icons) |
 | `tools/test.js` | Unit tests: `node appraiser/tools/test.js` |
 | `tools/e2e.js` | Browser test of the whole flow, with the services mocked: `node appraiser/tools/e2e.js [screenshot-dir]` (needs Playwright) |
@@ -113,7 +125,7 @@ There are no accounts: a purchase gives a signed token, and the app checks it. W
 
 ## Next steps (v2)
 
-- Paste a listing URL to fill the car details and asking price.
+- Paste a listing URL or screenshot to fill the car details and asking price (today you paste the ad text).
 - Hands-free audio cues triggered by each leg, and one-tap voice memos to flag an issue.
 - Passive phone telemetry from the accelerometer and GPS in the cupholder: highway vibration, and pull under hard braking.
 - An AI pass over the walkaround photos (panel-gap, rust and tire-wear detection) that feeds the same scorecard.

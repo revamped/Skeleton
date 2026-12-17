@@ -149,6 +149,7 @@ details.card[open] > summary { margin-bottom: .7rem; }
 .mini-ring .track { fill: none; stroke: var(--line); stroke-width: 4.5; }
 .mini-ring .bar { fill: none; stroke: var(--violet); stroke-width: 4.5; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 22px 22px; transition: stroke-dashoffset .4s; }
 .mini-ring.full .bar { stroke: var(--good); }
+.mini-ring.bad .bar { stroke: var(--bad); } .mini-ring.bad text { fill: var(--bad); }
 .mini-ring text { font: 800 10px var(--font); text-anchor: middle; fill: var(--ink); }
 
 /* ---- checklist items ---- */
@@ -293,3 +294,45 @@ textarea.note { min-height: 0; }
   body { padding: 0; background: #fff; }
   .card { box-shadow: none; border: 1px solid #ddd; break-inside: avoid; }
 }
+
+/* ---------- Before you go: seller questions + Scam Shield ---------- */
+.qs { list-style: none; margin: .6rem 0; padding: 0; display: grid; gap: .5rem; }
+.q { padding: .65rem .75rem; border: 1px solid var(--line); border-radius: 14px; background: var(--card); transition: opacity .2s; }
+.q.off { opacity: .5; }
+.q.off .flag, .q.off .why { display: none; }
+.check { display: flex; gap: .6rem; align-items: flex-start; cursor: pointer; font-weight: 600; }
+.check input { width: 1.15rem; height: 1.15rem; margin-top: .15rem; accent-color: var(--brand); flex: none; }
+.check.small { font-weight: 500; font-size: .85rem; margin: .4rem 0; }
+.q .why, .q .flag { display: block; margin: .3rem 0 0 1.75rem; font-size: .8rem; color: var(--muted); }
+.q .flag { color: var(--warn); }
+.flag-ico { display: inline-grid; place-items: center; width: 1rem; height: 1rem; border-radius: 50%; background: var(--warn-soft); color: var(--warn); font-weight: 800; font-size: .7rem; margin-right: .3rem; vertical-align: 1px; }
+.q .answer { display: block; width: calc(100% - 1.75rem); margin: .45rem 0 0 1.75rem; font: inherit; font-size: .9rem; color: var(--ink); background: var(--soft); border: 1.5px solid transparent; border-radius: 12px; padding: .5rem .65rem; outline: none; }
+.q .answer:focus { border-color: var(--violet); }
+#listing { margin: .4rem 0 .6rem; }
+.risk { display: flex; gap: .75rem; align-items: center; padding: .7rem .8rem; border-radius: 16px; margin-bottom: .6rem; }
+.risk b { font-size: 1.05rem; }
+.risk p { margin: .15rem 0 0; }
+.risk.good { background: var(--good-soft); } .risk.good b { color: var(--good); }
+.risk.warn { background: var(--warn-soft); } .risk.warn b { color: var(--warn); }
+.risk.bad { background: var(--bad-soft); } .risk.bad b { color: var(--bad); }
+.flags { list-style: none; padding: 0; margin: 0 0 .6rem; display: grid; gap: .4rem; }
+.flags li { padding: .5rem .7rem .5rem 1.9rem; border-radius: 12px; position: relative; font-size: .9rem; }
+.flags li::before { content: '!'; position: absolute; left: .6rem; top: .5rem; width: .95rem; height: .95rem; border-radius: 50%; display: grid; place-items: center; font-size: .65rem; font-weight: 800; color: #fff; }
+.flags li.bad { background: var(--bad-soft); } .flags li.bad::before { background: var(--bad); }
+.flags li.warn { background: var(--warn-soft); } .flags li.warn::before { background: var(--warn); }
+.flags q { font-style: italic; color: var(--muted); }
+.checks { display: grid; gap: .45rem; }
+.chk { display: flex; gap: .6rem; align-items: center; justify-content: space-between; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 14px; font-size: .9rem; }
+.chk.is-ok { border-color: var(--good); background: var(--good-soft); }
+.chk.is-issue { border-color: var(--bad); background: var(--bad-soft); }
+.seg.small { flex: none; margin: 0; grid-template-columns: 1fr 1fr; }
+.seg.small .seg-btn { padding: .3rem .8rem; font-size: .8rem; min-height: 38px; }
+.links { padding-left: 1.1rem; margin: .4rem 0; display: grid; gap: .35rem; font-size: .9rem; }
+.tips { padding-left: 1.1rem; font-size: .9rem; display: grid; gap: .35rem; }
+.mono { font-family: ui-monospace, Menlo, monospace; letter-spacing: .04em; }
+.pill { font-size: .75rem; font-weight: 800; padding: .2rem .6rem; border-radius: 999px; }
+.pill.good { background: var(--good-soft); color: var(--good); } .pill.warn { background: var(--warn-soft); color: var(--warn); } .pill.bad { background: var(--bad-soft); color: var(--bad); }
+.answers dt { font-weight: 700; font-size: .85rem; margin-top: .5rem; }
+.answers dd { margin: .15rem 0 0; color: var(--muted); }
+.row-btns.center { justify-content: center; }
+a.btn { text-decoration: none; }

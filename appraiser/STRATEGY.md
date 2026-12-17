@@ -55,15 +55,17 @@ Status: **Built** = in the app now (`appraiser/`). **Next** = before or right af
 6. **Price check** from 3–5 comparable listings: a fair price for this car's mileage, and whether the asking price is too high.
 7. **Report and offer.** A score and verdict, the problems with repair costs, and an offer ladder (open at / aim for / walk away above) that starts from the market price when a car is overpriced. Plus a word-for-word script and a PDF.
 8. **Buddy design:** friendly, modern, dark mode, one-handed use, km/h or mph.
+9. **Scam Shield for private sales (free).** Paste the ad text or the seller's messages. Checking runs on the phone and flags:
+   - about 20 scam and curbsider phrases (shipping, "deployed", gift cards, wires, crypto, fake escrow, deposits, verification codes, "selling for a friend", lost ownership, no test drive, branded title)
+   - a price 20% or 40% or more below your listings
+   - a VIN, year or mileage in the ad that doesn't match the car
+   - in-person checks: seller's ID matches the ownership, VIN matches the papers, no deposit asked, lien and stolen checks done
+
+   It also gives reverse-image links (Google Lens and TinEye) for the ad photo, official lookups (CPIC, Ontario UVIP, NICB VINCheck, NMVTIS) and safe-meeting and payment tips. The risk level shows on Home and in the report.
+   - *Next:* fill in the car from a listing link or screenshot.
+10. **Questions to send the seller before you go (free).** Tailored to the car: drivetrain, mileage (timing belt, major repairs), AWD, age (rust), EV battery, and one question per known issue (13 rules have their own wording). Each question comes with a private "what a worrying answer sounds like" note. You can copy, share or text the message, which ends with an optional "Sent with Appraiser Buddy" line. Their answers are saved into the report.
 
 ### Next (to launch)
-9. **Scam shield for private sales.** Paste a listing link or screenshot to fill in the car and price, then flag:
-   - stolen or reused photos
-   - a VIN that doesn't match the car or the listing
-   - a price that's too good to be true
-   - loans still owed on the car: point to the official lien check (for example Ontario's Used Vehicle Information Package, US title and NMVTIS checks)
-   - unsafe payment requests, with tips for a safe meeting
-10. **Questions to send the seller before you go.** A free, shareable script: "Is it a CVT? When was the timing belt done? Can I see it with a cold engine?" It saves wasted trips and markets the app (a "Sent with Appraiser Buddy" link).
 11. **Pro plan for flippers and inspectors:** unlimited cars and branded PDF reports.
 12. **Restore my pass** from the email receipt (for a new phone or a cleared browser).
 13. **Public "known problems" pages** for each model, generated from our data (the main SEO channel, section 6).
@@ -86,6 +88,7 @@ Our test-drive cues already speak km/h, and private sales there have their own s
 
 ### Free (the hook: useful on its own, so people trust it and share it)
 - VIN lookup, car details
+- **Seller questions and Scam Shield:** safety builds trust, and every message sent to a seller carries the app's name
 - First known issue in full; the rest listed with severity
 - Full walkaround and test-drive checklists, photos, notes
 - The 15-minute loop and the Google Maps hand-off
@@ -175,11 +178,10 @@ The stores don't publish exact search numbers and don't use hashtags. Ranking co
 - **App stores:** impressions → installs, keyword rankings
 
 ## 10. Order of work
-1. **Done:** the inspection, the loop, known issues, price check, report and offer, Buddy design, passes (demo mode), computer check.
+1. **Done:** the inspection, the loop, known issues, price check, report and offer, Buddy design, passes (demo mode), computer check, scam shield and seller questions.
 2. **Next:**
    - connect Stripe and deploy the claim worker
    - test the computer check on real adapters and cars (Vgate, Veepeak, Vlinker; CAN and older protocols)
-   - scam shield and the pre-visit seller questions
    - Pro features and restore-my-pass
    - SEO model pages
    - analytics

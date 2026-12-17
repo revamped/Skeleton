@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var AB = window.AB, CL = AB.checklists, G = AB.gotchas, R = AB.route, S = AB.score, V = AB.vin, ST = AB.store;
-  var M = AB.market, PASS = AB.pass, U = AB.ui, OBD = AB.obd, CFG = window.AB_CONFIG || PASS.CONFIG;
+  var M = AB.market, PASS = AB.pass, U = AB.ui, OBD = AB.obd, SH = AB.shield, CFG = window.AB_CONFIG || PASS.CONFIG;
   var scanning = false, scanMsg = '', scanFrac = 0, scanErr = '', adapterHelp = false;
   var simName = (location.search.match(/[?&]obdsim=(\w+)/) || [])[1]; // demo/test: ?obdsim=cleared|clean|mil
 
@@ -11,7 +11,7 @@
   var cur = list.filter(function (a) { return a.id === ST.current(); })[0] || list[0];
   if (!cur) { cur = ST.blank(); list.unshift(cur); }
   var TABS = ['home', 'inspect', 'drive', 'price', 'report'];
-  var tab = TABS.indexOf(location.hash.slice(1)) >= 0 ? location.hash.slice(1) : 'home';
+  var tab = TABS.concat('prep').indexOf(location.hash.slice(1)) >= 0 ? location.hash.slice(1) : 'home';
   var openSec = {}, openHow = {};
   var planning = false, planMsg = '', planErr = '', decodeMsg = '';
   var showDetails = false;
@@ -130,10 +130,11 @@
   // ---------- render ----------
   function render() {
     document.querySelectorAll('.tabbar button').forEach(function (b) {
-      b.classList.toggle('on', b.dataset.tab === tab);
-      b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
+      var on = b.dataset.tab === (tab === 'prep' ? 'home' : tab);
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-current', on ? 'page' : 'false');
     });
-    $('#main').innerHTML = ({ home: homeTab, inspect: inspectTab, drive: driveTab, price: priceTab, report: reportTab })[tab]();
+    $('#main').innerHTML = ({ home: homeTab, prep: prepTab, inspect: inspectTab, drive: driveTab, price: priceTab, report: reportTab })[tab]();
     renderTop();
     loadThumbs();
   }
@@ -181,7 +182,10 @@
 
     if (hasCar) h += gotchaCard(g);
 
+    var pr = prep(), risk = shieldResult();
+    var prepFrac = (pr.sent ? 0.5 : 0) + (pr.listing || Object.keys(pr.checks).length ? 0.5 : 0);
     h += '<section class="card"><h2>Your plan</h2><div class="journey">' +
+      step('prep', '0', 'Before you go', 'Questions for the seller and a scam check', prepFrac, risk.level === 'high' ? '!' : prepFrac >= 1 ? '✓' : Math.round(prepFrac * 2) + '/2', risk.level === 'high' ? 'bad' : '') +
       step('inspect', '1', 'Look it over', '10 min walkaround, photos and a computer check', done(w) / (w.length || 1), done(w) + '/' + w.length) +
       step('drive', '2', 'Test-drive loop', 'A 15-min route that catches what sellers hide', done(d) / (d.length || 1), done(d) + '/' + d.length) +
       step('price', '3', 'Check the price', 'Compare with similar cars for sale', Math.min(comps, 3) / 3, comps + '/3') +
@@ -197,14 +201,16 @@
     return h;
   }
   function nextStep(w, d, comps) {
+    if (shieldResult().level === 'high') return '<b>Careful!</b> This listing shows <b>scam warning signs</b>. Read the Scam Shield before you send any money or go see the car.';
+    if (!done(w) && !prep().sent) return 'First, <b>message the seller</b>: I wrote the questions that save you a wasted trip, and I\'ll check the listing for scam signs.';
     if (!done(w)) return 'Nice! Start with a <b>walkaround</b>. Ask the seller <b>not to start the car</b> before you arrive: a cold engine tells the truth.';
     if (done(w) < w.length * 0.6) return 'Good start! Keep going on the <b>walkaround</b>: ' + (w.length - done(w)) + ' checks left.';
     if (!done(d)) return 'Walkaround done! Now the <b>test-drive loop</b>: I\'ll plan a route that includes the highway, so nothing gets hidden.';
     if (comps < 3) return 'Almost there. Add <b>3 similar listings</b> so we know what this car is really worth.';
     return 'All set! Your <b>report</b> has the score and what to offer.';
   }
-  function step(t, n, name, sub, frac, label) {
-    return '<button class="step" data-act="tab" data-tab="' + t + '">' + U.ring(frac, label, frac >= 1 ? 'full' : '') +
+  function step(t, n, name, sub, frac, label, tone) {
+    return '<button class="step" data-act="tab" data-tab="' + t + '">' + U.ring(frac, label, tone || (frac >= 1 ? 'full' : '')) +
       '<span class="step-text"><b>' + n + '. ' + name + '</b><small>' + sub + '</small></span>' + I('arrow', 'chev') + '</button>';
   }
   function gotchaCard(g) {
@@ -231,6 +237,97 @@
     var l = CL.LEGS.filter(function (x) { return x.id === id; })[0];
     return l ? 'Drive, leg ' + l.n + ' (' + l.title + ')' : id;
   }
+
+  // ---------- Before you go: seller questions + Scam Shield ----------
+  function prep() {
+    var p = cur.prep = cur.prep || {};
+    p.skip = p.skip || {}; p.answers = p.answers || {}; p.checks = p.checks || {};
+    if (p.footer == null) p.footer = true;
+    return p;
+  }
+  function sellerQuestions() { return SH.questions(cur.vehicle, gotchaItems(), settings.units); }
+  function chosenQuestions() { var p = prep(); return sellerQuestions().filter(function (x) { return !p.skip[x.id]; }); }
+  function askText() { var t = title(cur); return SH.message(chosenQuestions(), /^New car/.test(t) ? '' : t, prep().footer); }
+  function shieldResult() {
+    var p = prep(), v = cur.vehicle, m = market();
+    return SH.assess({ text: p.listing || '', vehicle: v, market: m && m.n >= 3 ? m : null, asking: v.asking, checks: p.checks, units: settings.units, vinCheck: v.vin ? V.decodeLocal(v.vin) : null });
+  }
+  var RISK = {
+    low: ['good', 'happy', 'No warning signs yet', 'Nothing suspicious found so far. Keep going: do the in-person checks below when you meet.'],
+    caution: ['warn', 'think', 'Be careful', 'A few things to ask about before you go.'],
+    high: ['bad', 'worry', 'High scam risk', 'This has the signs of a scam or a stolen car. Don\'t send money, and don\'t go alone.']
+  };
+  function riskHtml(r) {
+    var k = RISK[r.level], pr = r.parsed;
+    var h = '<div class="risk ' + k[0] + '" id="risk-badge">' + U.buddy(k[1], 56) + '<div><b>' + k[2] + '</b><p class="small">' + k[3] + '</p></div></div>';
+    if (r.flags.length) h += '<ul class="flags">' + r.flags.map(function (f) {
+      return '<li class="' + (f.level === 'high' ? 'bad' : 'warn') + '">' + esc(f.text) + (f.quote ? ' <q>' + esc(f.quote) + '</q>' : '') + '</li>';
+    }).join('') + '</ul>';
+    var found = [];
+    if (pr.price) found.push('price ' + money(pr.price));
+    if (pr.year) found.push('year ' + pr.year);
+    if (pr.mileage) found.push(pr.mileage.toLocaleString() + ' ' + pr.mileageUnit);
+    if (pr.vins.length) found.push('VIN ' + pr.vins.join(', '));
+    if (found.length) h += '<p class="small muted">Found in the ad: ' + esc(found.join(' · ')) + '</p>';
+    var v = cur.vehicle;
+    if (pr.vins.length === 1 && !v.vin) h += '<button class="btn" data-act="use-ad-vin" data-vin="' + esc(pr.vins[0]) + '">Use VIN ' + esc(pr.vins[0]) + '</button>';
+    return h;
+  }
+  function prepTab() {
+    var p = prep(), qs = sellerQuestions(), r = shieldResult(), v = cur.vehicle;
+    var h = tip('happy', '<b>Before you go</b>, a 2-minute message to the seller saves wasted trips. Their answers (or silence) tell you a lot.');
+    h += '<section class="card ask" id="ask-card"><div class="card-head"><h2>' + I('spark') + 'Ask the seller first</h2><span class="tag">Free</span></div>' +
+      '<p class="muted small">Picked for ' + esc(/^New car/.test(title(cur)) ? 'any used car' : title(cur)) + '. Untick what you don\'t need. The <span class="flag-ico">!</span> notes are just for you: what a worrying answer sounds like.</p><ul class="qs">';
+    qs.forEach(function (x) {
+      var on = !p.skip[x.id];
+      h += '<li class="q' + (on ? '' : ' off') + '" data-q="' + esc(x.id) + '"><label class="check"><input type="checkbox" data-act="q-toggle"' + (on ? ' checked' : '') + '><span>' + esc(x.text) + '</span></label>' +
+        (x.why ? '<small class="why">' + esc(x.why) + '</small>' : '') +
+        (x.flag ? '<small class="flag"><span class="flag-ico">!</span>' + esc(x.flag) + '</small>' : '') +
+        (p.sent ? '<input class="answer" data-act="q-answer" placeholder="What they said" value="' + esc(p.answers[x.id] || '') + '">' : '') + '</li>';
+    });
+    h += '</ul><label class="check small"><input type="checkbox" data-act="ask-footer"' + (p.footer ? ' checked' : '') + '><span>Add "Sent with Appraiser Buddy"</span></label>' +
+      '<textarea id="ask-msg" rows="8" readonly>' + esc(askText()) + '</textarea>' +
+      '<div class="row-btns"><button class="btn primary" data-act="ask-copy">Copy message</button>' + (navigator.share ? '<button class="btn" data-act="ask-share">Share</button>' : '') +
+      '<a class="btn" id="ask-sms" data-act="ask-sent" href="' + smsHref() + '">Text it</a></div>' +
+      (p.sent ? '<p class="small muted">Sent. Jot down their answers above: they go in your report.</p>' : '') + '</section>';
+
+    h += '<section class="card shield" id="shield-card"><div class="card-head"><h2>' + I('lock') + 'Scam Shield</h2><span class="tag">Free</span></div>' +
+      '<p class="muted small">Paste the ad text (and their replies). I check it on your phone for scam signs, wrong VINs and too-good prices. Nothing is sent anywhere.</p>' +
+      '<textarea id="listing" data-act="listing" rows="5" placeholder="Paste the listing or the seller\'s messages here">' + esc(p.listing || '') + '</textarea>' +
+      '<div id="risk">' + riskHtml(r) + '</div>' +
+      (cur.comps && cur.comps.length >= 3 ? '' : '<p class="small muted">Tip: add 3 similar listings on the Price tab and I\'ll also warn you if the price is too good to be true.</p>') +
+      '<label class="field"><span>Photo link from the ad (optional)</span><input id="ad-photo" data-act="ad-photo" type="url" inputmode="url" placeholder="https://..." value="' + esc(p.photo || '') + '"></label>' +
+      '<div id="img-links">' + imgLinks(p.photo) + '</div>' +
+      '<h3>Check in person</h3><div class="checks">' + SH.CHECKS.map(function (c) {
+        var val = p.checks[c.id];
+        return '<div class="chk ' + (val === true ? 'is-ok' : val === false ? 'is-issue' : '') + '" data-chk="' + c.id + '"><span>' + esc(c.text) + '</span><div class="seg small">' +
+          '<button class="seg-btn ok' + (val === true ? ' on' : '') + '" data-act="chk" data-v="1" aria-pressed="' + (val === true) + '">Yes</button>' +
+          '<button class="seg-btn issue' + (val === false ? ' on' : '') + '" data-act="chk" data-v="0" aria-pressed="' + (val === false) + '">No</button></div></div>';
+      }).join('') + '</div>' +
+      '<h3>Free official checks</h3><ul class="links">' + SH.LOOKUPS.map(function (l) {
+        return '<li><a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + '</a> <span class="tag">' + esc(l.region) + '</span></li>';
+      }).join('') + '</ul>' + (v.vin ? '<p class="small muted">Your VIN to paste: <b class="mono">' + esc(v.vin) + '</b></p>' : '') +
+      '<details class="more"><summary>Stay safe when you meet and pay</summary><ul class="tips">' + SH.SAFETY.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></details></section>';
+    h += '<div class="row-btns center"><button class="btn primary" data-act="tab" data-tab="inspect">At the car? Start the walkaround' + I('arrow') + '</button></div>';
+    return h;
+  }
+  function smsHref() { return 'sms:?&body=' + encodeURIComponent(askText()); }
+  function imgLinks(u) {
+    if (!/^https?:\/\/\S+$/.test(u || '')) return '';
+    var e = encodeURIComponent(u);
+    return '<p class="small">Is the photo stolen from another ad? <a href="https://lens.google.com/uploadbyurl?url=' + e + '" target="_blank" rel="noopener">Search with Google Lens</a> · <a href="https://tineye.com/search?url=' + e + '" target="_blank" rel="noopener">TinEye</a></p>';
+  }
+  function refreshAsk() {
+    var m = $('#ask-msg'); if (m) m.value = askText();
+    var a = $('#ask-sms'); if (a) a.href = smsHref();
+  }
+  function refreshRisk() { var el = $('#risk'); if (el) el.innerHTML = riskHtml(shieldResult()); }
+  function copyText(text) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast('Copied'); }, function () {
+      var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); toast('Copied');
+    });
+  }
+  function markSent() { var p = prep(); if (!p.sent) { p.sent = Date.now(); persist(); setTimeout(render, 50); } }
 
   // ---------- Inspect ----------
   function progress(items) {
@@ -444,6 +541,7 @@
     }
     h += '</section>';
 
+    h += sellerCard();
     h += '<section class="card offer"><h2>Your offer</h2>';
     if (!paid()) {
       h += '<div class="locked-panel"><div class="ladder ghost"><div><span>Open at</span><b>$00,000</b></div><div><span>Aim for</span><b>$00,000</b></div><div><span>Walk away</span><b>$00,000</b></div></div>' +
@@ -467,6 +565,14 @@
     h += partnerCard(res);
     h += '<p class="small muted center">Repair figures are rough independent-shop ranges for negotiating, not quotes. For anything major, get a mechanic\'s pre-purchase inspection.</p>';
     return h;
+  }
+  function sellerCard() {
+    var p = prep(), r = shieldResult(), qs = sellerQuestions().filter(function (x) { return (p.answers[x.id] || '').trim(); });
+    if (!p.listing && !Object.keys(p.checks).length && !qs.length) return '';
+    var k = RISK[r.level], h = '<section class="card" id="seller-card"><div class="card-head"><h2>Seller & listing</h2><span class="pill ' + k[0] + '">' + k[2] + '</span></div>';
+    if (r.flags.length) h += '<ul class="flags">' + r.flags.map(function (f) { return '<li class="' + (f.level === 'high' ? 'bad' : 'warn') + '">' + esc(f.text) + '</li>'; }).join('') + '</ul>';
+    if (qs.length) h += '<h3>What the seller told you</h3><dl class="answers">' + qs.map(function (x) { return '<dt>' + esc(x.text) + '</dt><dd>' + esc(p.answers[x.id]) + '</dd>'; }).join('') + '</dl>';
+    return h + '<p class="small muted">Scam signs don\'t change the condition score, but a high risk means: don\'t buy until it\'s cleared up.</p></section>';
   }
   function partnerCard(res) {
     var p = CFG.partners || {}, items = [];
@@ -581,6 +687,15 @@
       else if (act === 'new') { cur = ST.blank(); list.unshift(cur); decodeMsg = planErr = planMsg = ''; persist(); go('home'); }
       else if (act === 'delete') removeCurrent();
       else if (act === 'clear-demo') { PASS.clearDemo(); render(); }
+      else if (act === 'ask-copy') { copyText(askText()); markSent(); }
+      else if (act === 'ask-share') { navigator.share({ text: askText() }).then(markSent, function () {}); }
+      else if (act === 'ask-sent') { markSent(); return; }
+      else if (act === 'chk') {
+        var ck = b.closest('[data-chk]').dataset.chk, pc = prep().checks, nv = b.dataset.v === '1';
+        if (pc[ck] === nv) delete pc[ck]; else pc[ck] = nv;
+        persist(); render();
+      }
+      else if (act === 'use-ad-vin') decode(b.dataset.vin);
       return;
     }
     var tb = e.target.closest('.tabbar button');
@@ -603,6 +718,12 @@
     var el = e.target, act = el.dataset.act, itemEl = el.closest('[data-item]'), id = itemEl && itemEl.dataset.item;
     if (act === 'pick') { cur.state[id].issue = el.value; delete cur.state[id].cost; persist(); rerow(id); return; }
     if (act === 'photo') { addPhoto(el); return; }
+    if (act === 'q-toggle') {
+      var qid = el.closest('[data-q]').dataset.q, sk = prep().skip;
+      if (el.checked) delete sk[qid]; else sk[qid] = true;
+      el.closest('[data-q]').classList.toggle('off', !el.checked); persist(); refreshAsk(); return;
+    }
+    if (act === 'ask-footer') { prep().footer = el.checked; persist(); refreshAsk(); return; }
     if (el.id === 'pick') { cur = list.filter(function (a) { return a.id === el.value; })[0]; decodeMsg = planErr = planMsg = ''; persist(); render(); return; }
     if (el.dataset.compF) { $('#market-card').innerHTML = marketCard(market()); return; }
     var f = el.dataset.field;
@@ -627,6 +748,9 @@
       if (c[0] > c[1]) c[1] = c[0];
       s.cost = c; persist();
     } else if (el.id === 'addr') { cur.addr = el.value; persist(); }
+    else if (act === 'listing') { prep().listing = el.value; persist(); refreshRisk(); }
+    else if (act === 'ad-photo') { prep().photo = el.value.trim(); persist(); $('#img-links').innerHTML = imgLinks(prep().photo); }
+    else if (act === 'q-answer') { prep().answers[el.closest('[data-q]').dataset.q] = el.value; persist(); }
     else if (el.dataset.compF) {
       var i = +el.closest('[data-comp]').dataset.comp;
       cur.comps[i][el.dataset.compF] = parseInt(el.value.replace(/[^\d]/g, ''), 10) || null;

@@ -6,6 +6,7 @@ var vin = js('vin.js'), route = js('route.js'), score = js('score.js');
 var market = js('market.js');
 var obd = js('obd.js'), dtc = js('data/dtc.js');
 var gotchas = js('data/gotchas.js'), cl = js('data/checklists.js');
+var shield = js('shield.js');
 
 var n = 0;
 function t(name, fn) { fn(); n++; console.log('ok', name); }
@@ -293,6 +294,57 @@ t('obd analyze: honest car vs cleared codes', function () {
   var bad = cleared.filter(function (f) { return f.status === 'issue'; }).map(function (f) { return f.id; });
   assert.deepStrictEqual(bad.sort(), ['obd-cleared', 'obd-cold', 'obd-dtc-P0301', 'obd-erased', 'obd-ready', 'obd-vin']);
   assert.strictEqual(cleared.filter(function (f) { return f.id === 'obd-vin'; })[0].issue.sev, 'dealbreaker');
+});
+
+// ---- seller questions + Scam Shield ----
+t('shield questions: tailored to the car', function () {
+  var none = shield.questions({}, [], 'km').map(function (q) { return q.id; });
+  assert.ok(none.indexOf('vin') >= 0 && none.indexOf('mileage') >= 0, 'asks for VIN and mileage when unknown');
+  var g = gotchas.match({ make: 'NISSAN', model: 'Rogue', year: 2015, trans: 'cvt', fuel: 'gas' }).map(gotchas.asItem);
+  var qs = shield.questions({ vin: 'JN8AS5MV4FW123456', make: 'NISSAN', model: 'Rogue', year: 2015, trans: 'cvt', fuel: 'gas', drive: 'awd', odo: 160000 }, g, 'km');
+  var ids = qs.map(function (q) { return q.id; });
+  ['transfluid', 'timing', 'major', 'awd', 'rust', 'ask-nissan-cvt'].forEach(function (id) { assert.ok(ids.indexOf(id) >= 0, id); });
+  assert.ok(ids.indexOf('vin') < 0 && ids.indexOf('mileage') < 0);
+  assert.ok(/CVT/.test(qs.filter(function (q) { return q.id === 'ask-nissan-cvt'; })[0].text), 'uses the rule\'s own question');
+  var ev = shield.questions({ fuel: 'ev', odo: 200000 }, [], 'km').map(function (q) { return q.id; });
+  assert.ok(ev.indexOf('battery') >= 0 && ev.indexOf('timing') < 0 && ev.indexOf('transfluid') < 0);
+  var mi = shield.questions({ odo: 80000, trans: 'manual' }, [], 'mi').map(function (q) { return q.id; }); // 80k mi = 129k km
+  assert.ok(mi.indexOf('timing') >= 0 && mi.indexOf('clutch') >= 0);
+});
+t('shield message: numbered, optional footer', function () {
+  var m = shield.message([{ text: 'A?' }, { text: 'B?' }], '2015 Nissan Rogue', true);
+  assert.ok(/your 2015 Nissan Rogue/.test(m) && /\n1\. A\?\n2\. B\?/.test(m) && /Sent with Appraiser Buddy/.test(m));
+  assert.ok(!/Sent with/.test(shield.message([{ text: 'A?' }], '', false)));
+});
+t('shield parseListing: price, year, mileage, VIN', function () {
+  var p = shield.parseListing('2016 Honda Civic LX, only 87,500 km! Asking $9,800 OBO. VIN 2HGFC2F59GH123456. Call 416-555-0199');
+  assert.strictEqual(p.price, 9800); assert.strictEqual(p.year, 2016);
+  assert.strictEqual(p.mileage, 87500); assert.strictEqual(p.mileageUnit, 'km');
+  assert.deepStrictEqual(p.vins, ['2HGFC2F59GH123456']);
+  assert.strictEqual(p.phones.length, 1);
+  var k = shield.parseListing('2012 Ford F-150, 140k miles, $12000');
+  assert.strictEqual(k.mileage, 140000); assert.strictEqual(k.mileageUnit, 'mi'); assert.strictEqual(k.price, 12000);
+});
+t('shield assess: honest ad is low risk', function () {
+  var r = shield.assess({ text: '2016 Honda Civic, 87,500 km, one owner, records available. $14,500. Come see it at my house.', vehicle: { year: 2016, odo: 88000 }, market: { fair: 15000 } });
+  assert.strictEqual(r.level, 'low', JSON.stringify(r.flags));
+});
+t('shield assess: classic scam is high risk', function () {
+  var txt = 'I am deployed overseas so the car is with a transport company. Pay with eBay Motors protection, or gift cards. Shipping included! VIN 1HGCM82633A004352';
+  var r = shield.assess({ text: txt, vehicle: { vin: '1HGCM82633A009999', year: 2003 }, market: { fair: 10000 }, asking: 4500 });
+  assert.strictEqual(r.level, 'high');
+  var ids = r.flags.map(function (f) { return f.id; });
+  assert.ok(ids.indexOf('price') >= 0 && ids.indexOf('vin-1HGCM82633A004352') >= 0, ids.join());
+  assert.ok(r.flags.filter(function (f) { return /^phrase-/.test(f.id); }).length >= 3);
+});
+t('shield assess: curbsider signs and failed checks', function () {
+  var r = shield.assess({ text: 'Selling for my cousin, as-is. Meet at the mall parking lot.', vehicle: {} });
+  assert.strictEqual(r.level, 'caution');
+  var r2 = shield.assess({ text: '', vehicle: {}, checks: { owner: false, address: true } });
+  assert.strictEqual(r2.level, 'high');
+  assert.deepStrictEqual(r2.flags.map(function (f) { return f.id; }), ['check-owner']);
+  var odo = shield.assess({ text: 'Only 60,000 km', vehicle: { odo: 95000 } });
+  assert.ok(odo.flags.some(function (f) { return f.id === 'odo'; }));
 });
 
 asyncTests.reduce(function (p, x) {

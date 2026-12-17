@@ -87,6 +87,42 @@ function osrm() {
   await page.press('#f-odo', 'Tab');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '1-home.png'), fullPage: true });
 
+  // ---- Before you go: seller questions + Scam Shield ----
+  assert.ok(/message the seller/.test(await page.textContent('.hero .bubble')));
+  await page.click('.journey [data-tab=prep]');
+  assert.ok(await page.isVisible('.tabbar [data-tab=home].on'), 'home stays highlighted');
+  assert.ok(await page.isVisible('[data-q=ask-nissan-cvt]'), 'model-specific question');
+  assert.ok(await page.isVisible('[data-q=awd]') && await page.isVisible('[data-q=transfluid]'));
+  assert.ok(!(await page.isVisible('[data-q=vin]')), 'VIN already known');
+  var msg = await page.inputValue('#ask-msg');
+  assert.ok(/your 2015 Nissan Rogue/.test(msg) && /Why are you selling/.test(msg) && /Sent with Appraiser Buddy/.test(msg), msg);
+  await page.uncheck('[data-q=why] input');
+  await page.uncheck('[data-act=ask-footer]');
+  msg = await page.inputValue('#ask-msg');
+  assert.ok(!/Why are you selling/.test(msg) && !/Sent with/.test(msg), msg);
+  assert.ok(decodeURIComponent(await page.getAttribute('#ask-sms', 'href')).indexOf('CVT') > 0, 'sms link carries the message');
+  await page.click('[data-act=ask-copy]');
+  await page.waitForSelector('#toast >> text=Copied');
+  await page.waitForSelector('[data-q=lien] .answer');
+  await page.fill('[data-q=lien] .answer', 'Paid off last year');
+  assert.ok(await page.isVisible('#risk-badge.good'));
+  await page.fill('#listing', 'Hi, I am deployed overseas so a transport company will deliver to your door. Payment through eBay Motors protection. VIN JN8AS5MV4FW999999. 2015 Rogue, 95,000 km.');
+  await page.waitForSelector('#risk-badge.bad');
+  var flags = await page.textContent('#risk .flags');
+  assert.ok(/ship/i.test(flags) && /buyer protection/.test(flags) && /JN8AS5MV4FW999999/.test(flags) && /odometer reads higher/.test(flags), flags);
+  await page.fill('#ad-photo', 'https://example.com/car.jpg');
+  await page.waitForSelector('#img-links >> text=Google Lens');
+  await page.click('[data-chk=owner] [data-v="0"]');
+  await page.waitForSelector('[data-chk=owner].is-issue');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '1b-prep.png'), fullPage: true });
+  await page.click('.tabbar [data-tab=home]');
+  assert.ok(/scam warning signs/.test(await page.textContent('.hero .bubble')));
+  // Clear the scam text so the rest of the flow runs as a normal deal.
+  await page.click('.journey [data-tab=prep]');
+  await page.fill('#listing', '');
+  await page.click('[data-chk=owner] [data-v="1"]');
+  await page.waitForSelector('#risk-badge.good');
+
   // ---- Inspect (free: costs are locked) ----
   await page.click('.tabbar [data-tab=inspect]');
   await page.click('#row-records [data-v=ok]');
@@ -157,6 +193,7 @@ function osrm() {
   assert.ok(/\$4,700–\$9,000/.test(await page.textContent('.total')));
   assert.ok(/Comparable cars are listed for around/.test(await page.inputValue('#script')));
   assert.ok(/Deal Pass \(demo\)/.test(await page.textContent('#pass-chip')));
+  assert.ok(/Paid off last year/.test(await page.textContent('#seller-card')), 'seller answers in the report');
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '6-report-paid.png'), fullPage: true });
   await page.click('.tabbar [data-tab=price]');
   assert.ok(/Priced above market/.test(await page.textContent('#market-card')));

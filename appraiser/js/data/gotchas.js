@@ -12,14 +12,14 @@
 (function (root) {
   var G = [
     // ---- Nissan / Jatco CVT ----
-    { id: 'nissan-cvt', make: ['NISSAN'], model: 'altima|sentra|rogue|versa|note|pathfinder|murano|juke|kicks|qashqai|x-?trail|maxima|quest',
+    { id: 'nissan-cvt', ask: "Has the CVT transmission ever been replaced or had its fluid changed? Do you have receipts?", make: ['NISSAN'], model: 'altima|sentra|rogue|versa|note|pathfinder|murano|juke|kicks|qashqai|x-?trail|maxima|quest',
       years: [2007, 2020], trans: ['cvt'],
       title: 'Jatco CVT judder, whine and failure',
       why: 'Nissan\'s Jatco CVTs (JF011E/JF015E/JF016E/JF017E) in these years are known for shudder, whining and sudden failure, often between 100,000 and 160,000 km. Nissan extended CVT warranties on many of them, but most have now expired.',
       check: 'Light, steady throttle between {40} and {80}: feel for judder like rumble strips. Listen for a whine that rises with speed. Ask for CVT fluid-change records.',
       leg: 'highway', sev: 'dealbreaker', cost: [3500, 6000] },
     // ---- Ford PowerShift DPS6 ----
-    { id: 'ford-powershift', make: ['FORD'], model: 'focus|fiesta', years: [2011, 2018], trans: ['dct', 'auto'],
+    { id: 'ford-powershift', ask: "Have the transmission clutches or the transmission control module ever been replaced? Any shuddering when pulling away?", make: ['FORD'], model: 'focus|fiesta', years: [2011, 2018], trans: ['dct', 'auto'],
       title: 'PowerShift (DPS6) dual-clutch shudder and TCM failure',
       why: 'The Focus/Fiesta "automatic" is the DPS6 dry dual-clutch. Clutch shudder, slipping, harsh 1-2 shifts and transmission control module (TCM) failures are common; it was the subject of class actions and extended clutch/TCM warranties.',
       check: 'Pull away gently from a stop several times and creep in traffic: shudder, hesitation, grinding or a "neutral" moment are the signs. Ask whether the clutches or TCM were replaced.',
@@ -30,7 +30,7 @@
       why: 'Some 1.5L, 1.6L and 2.0L EcoBoost engines leak coolant into cylinders, leading to misfires, white smoke and engine replacement. The 1.6L also had an overheating/fire recall.',
       check: 'Check the coolant level under the hood (low with no visible leak is a red flag). Watch for white exhaust smoke at the cold start and a misfire or stumble.',
       leg: 'crawl', sev: 'major', cost: [4000, 8000] },
-    { id: 'ford-35-pump', make: ['FORD', 'LINCOLN'], model: 'explorer|edge|flex|taurus|mkx|mkt|mks|mkz|fusion|transit|f-?150', years: [2007, 2019], disp: [3.5, 3.7],
+    { id: 'ford-35-pump', ask: "Has the water pump been replaced? Any coolant loss?", make: ['FORD', 'LINCOLN'], model: 'explorer|edge|flex|taurus|mkx|mkt|mks|mkz|fusion|transit|f-?150', years: [2007, 2019], disp: [3.5, 3.7],
       title: '3.5/3.7 V6 internal water pump',
       why: 'The water pump on the 3.5L/3.7L Duratec/Cyclone V6 is driven by the timing chain inside the engine. When its seal fails, coolant mixes with oil and can destroy the engine; replacement is a big labour job.',
       check: 'Check the oil for a milky look and the coolant reservoir for a dropping level. Ask if the water pump has been done.',
@@ -46,12 +46,12 @@
       check: 'Feel for clunky low-speed downshifts when slowing to a stop and harsh 2-3 shifts once warm.',
       leg: 'return', sev: 'moderate', cost: [300, 3500] },
     // ---- Hyundai / Kia engines ----
-    { id: 'hk-theta2', make: ['HYUNDAI', 'KIA'], model: 'sonata|santa fe|tucson|optima|sorento|sportage|forte', years: [2011, 2019], disp: [2.0, 2.4], fuel: ['gas', 'hybrid'],
+    { id: 'hk-theta2', ask: "Has the engine been replaced, or the knock-sensor software update done, under Hyundai/Kia's recall or warranty?", make: ['HYUNDAI', 'KIA'], model: 'sonata|santa fe|tucson|optima|sorento|sportage|forte', years: [2011, 2019], disp: [2.0, 2.4], fuel: ['gas', 'hybrid'],
       title: 'Theta II 2.0/2.4 GDI connecting-rod bearing failure',
       why: 'Theta II GDI engines can spin a rod bearing, causing knocking, oil consumption, stalling and engine seizure or fire. Many are covered by a recall knock-sensor software update and a lifetime engine warranty for original and later owners; confirm by VIN with a dealer.',
       check: 'Listen for a rhythmic knock that rises with revs, at cold start and under load. Check the oil level (low = consumption). Ask for the knock-sensor (KSDS) update and engine-replacement records.',
       leg: 'crawl', sev: 'dealbreaker', cost: [4000, 8000] },
-    { id: 'hk-nu-gamma', make: ['HYUNDAI', 'KIA'], model: 'elantra|forte|soul|tucson|kona|seltos|veloster|accent|rio', years: [2011, 2021], disp: [1.6, 2.0], fuel: ['gas'],
+    { id: 'hk-nu-gamma', ask: "Does it use any oil between changes? Any knocking or ticking from the engine?", make: ['HYUNDAI', 'KIA'], model: 'elantra|forte|soul|tucson|kona|seltos|veloster|accent|rio', years: [2011, 2021], disp: [1.6, 2.0], fuel: ['gas'],
       title: 'Nu / Gamma engine piston slap, knock and oil consumption',
       why: 'The 1.8L/2.0L Nu and 1.6L Gamma engines in these years are known for piston slap, knocking and oil consumption; some 2.0L MPI (2017–2021) also had rod-bearing failures covered by extended warranty.',
       check: 'Listen at cold start for a hollow ticking/slap that fades as it warms, and for knock under load. Check the dipstick level and ask how often it needs topping up.',
@@ -62,7 +62,7 @@
       check: 'Pull away from a stop and creep at walking pace: feel for hesitation, lurching or shudder.',
       leg: 'crawl', sev: 'major', cost: [1500, 3500] },
     // ---- Mazda ----
-    { id: 'mazda-rust', make: ['MAZDA'], model: 'mazda ?3|^3\\b|mazda ?5|^5\\b|mazda ?6|^6\\b|cx-?7|cx-?9|tribute|protege|mpv|rx-?8', years: [2000, 2013],
+    { id: 'mazda-rust', ask: "Any rust on the rear wheel arches or underneath? Can I look under it?", make: ['MAZDA'], model: 'mazda ?3|^3\\b|mazda ?5|^5\\b|mazda ?6|^6\\b|cx-?7|cx-?9|tribute|protege|mpv|rx-?8', years: [2000, 2013],
       title: 'Rear wheel-arch, rocker and subframe rust',
       why: 'Mazdas of this era rust aggressively at the rear wheel arches, rocker panels and rear subframe/control-arm mounts, especially in salt-belt climates.',
       check: 'Inspect the rear arch lips and rocker seams closely, and the rear subframe from underneath with a flashlight.',
@@ -73,7 +73,7 @@
       check: 'Cold-start rattle, blue smoke on acceleration and a lack of boost on the highway merge.',
       leg: 'crawl', sev: 'major', cost: [1500, 4000] },
     // ---- Honda / Acura ----
-    { id: 'honda-15t', make: ['HONDA'], model: 'cr-?v|civic', years: [2016, 2019], disp: [1.5, 1.5],
+    { id: 'honda-15t', ask: "Has the oil-dilution software update been done? Does the oil ever smell like gas?", make: ['HONDA'], model: 'cr-?v|civic', years: [2016, 2019], disp: [1.5, 1.5],
       title: '1.5L turbo oil dilution',
       why: 'In cold climates the 1.5T can build up fuel in the oil, raising the level and smelling of gasoline. Honda issued software updates and extended warranties in some regions.',
       check: 'Pull the dipstick: an oil level above full or a fuel smell is the sign. Ask whether the software update was done.',
@@ -94,7 +94,7 @@
       why: 'The 2.4L 2AZ-FE can burn oil because of piston-ring problems. Toyota ran an extended warranty, long since expired.',
       check: 'Check the oil level and ask how often it is topped up. Watch for blue smoke on the highway merge.',
       leg: 'highway', sev: 'moderate', cost: [500, 3500] },
-    { id: 'toyota-frame', make: ['TOYOTA'], model: 'tacoma|tundra|sequoia', years: [2000, 2011],
+    { id: 'toyota-frame', ask: "Has the frame been inspected or replaced under Toyota's frame program?", make: ['TOYOTA'], model: 'tacoma|tundra|sequoia', years: [2000, 2011],
       title: 'Frame rust-through',
       why: 'These trucks had a frame-corrosion campaign; many frames were replaced. A rotted frame can be unsafe.',
       check: 'Inspect the frame rails from underneath, especially near the rear leaf-spring mounts. Tap with a key: crunchy flakes mean rot.',
@@ -105,7 +105,7 @@
       check: 'Look for a misfire or shudder under load, coolant loss, and hybrid warning lights. Ask whether the EGR cooler was cleaned.',
       leg: 'highway', sev: 'major', cost: [1500, 4000] },
     // ---- Subaru ----
-    { id: 'subaru-ej25', make: ['SUBARU'], model: 'forester|outback|legacy|impreza|baja|tribeca', years: [1999, 2012], disp: [2.5, 2.5],
+    { id: 'subaru-ej25', ask: "Have the head gaskets been replaced? Any oil leaks or overheating?", make: ['SUBARU'], model: 'forester|outback|legacy|impreza|baja|tribeca', years: [1999, 2012], disp: [2.5, 2.5],
       title: 'EJ25 head-gasket leaks',
       why: 'The non-turbo 2.5L EJ25 commonly leaks oil or coolant at the head gaskets, usually after 150,000 km.',
       check: 'Look for oil wetness at the bottom of each cylinder head (sides of the engine), low coolant, and any overheating on the hot return leg.',
@@ -126,7 +126,7 @@
       why: 'The 1.4T leaks coolant from the water pump, outlet and hoses, and its PCV valve (in the valve cover) fails, causing oil leaks, whistling and a lean code.',
       check: 'Sweet coolant smell, low coolant, a whistle at idle with the cap off, and oil around the valve cover.',
       leg: 'return', sev: 'moderate', cost: [300, 1200] },
-    { id: 'gm-24-ecotec', make: ['CHEVROLET', 'GMC', 'BUICK', 'PONTIAC', 'SATURN', 'CHEVY'], model: 'equinox|terrain|malibu|lacrosse|regal|captiva|vue|torrent|g6|aura', years: [2010, 2017], disp: [2.4, 2.4],
+    { id: 'gm-24-ecotec', ask: "Does it burn oil between changes? Were the pistons replaced under GM's program?", make: ['CHEVROLET', 'GMC', 'BUICK', 'PONTIAC', 'SATURN', 'CHEVY'], model: 'equinox|terrain|malibu|lacrosse|regal|captiva|vue|torrent|g6|aura', years: [2010, 2017], disp: [2.4, 2.4],
       title: '2.4L Ecotec oil consumption and timing-chain wear',
       why: 'The LEA/LAF 2.4L burns oil from stuck piston rings; the low oil then wears the timing chain. GM ran an extended warranty and piston replacement program.',
       check: 'Check the oil level, listen for a cold-start chain rattle, and ask about piston replacement or oil-consumption testing.',
@@ -163,7 +163,7 @@
       check: 'Feel for harsh 1-2 and 2-3 shifts and slipping on the highway kickdown, especially once hot.',
       leg: 'return', sev: 'major', cost: [2500, 4500] },
     // ---- VW / Audi ----
-    { id: 'vag-ea888', make: ['VOLKSWAGEN', 'AUDI'], model: 'gti|jetta|passat|tiguan|cc|eos|golf|beetle|a3|a4|a5|q5|tt', years: [2008, 2013], disp: [2.0, 2.0],
+    { id: 'vag-ea888', ask: "Has the timing chain tensioner been replaced with the updated part? Any receipts?", make: ['VOLKSWAGEN', 'AUDI'], model: 'gti|jetta|passat|tiguan|cc|eos|golf|beetle|a3|a4|a5|q5|tt', years: [2008, 2013], disp: [2.0, 2.0],
       title: 'EA888 2.0 TSI timing-chain tensioner failure',
       why: 'Early EA888 engines have a timing-chain tensioner that can fail without warning, letting the chain jump teeth and wrecking the engine. They also tend to burn oil.',
       check: 'Ask whether the updated tensioner was installed. Listen for a cold-start chain rattle.',
@@ -174,7 +174,7 @@
       check: 'Feel for clunky low-speed shifts and lurching in stop-and-go. Ask for DSG service records.',
       leg: 'crawl', sev: 'major', cost: [1500, 3500] },
     // ---- BMW / Mini ----
-    { id: 'bmw-n20', make: ['BMW'], model: '(^| )(128|228|320|328|428|528|x1|x3|x4|z4)', years: [2011, 2015], disp: [2.0, 2.0],
+    { id: 'bmw-n20', ask: "Has the timing chain been replaced? Any receipts?", make: ['BMW'], model: '(^| )(128|228|320|328|428|528|x1|x3|x4|z4)', years: [2011, 2015], disp: [2.0, 2.0],
       title: 'N20 timing-chain guide failure',
       why: 'The N20 2.0T\'s plastic timing-chain guides can break, letting the chain fail and destroying the engine.',
       check: 'Listen for a whine or rattle from the rear of the engine at idle and cold start. Ask if the chain was replaced.',
@@ -191,7 +191,7 @@
       check: 'Listen for whine on the highway; watch for a reduced-power warning after the climb or highway leg.',
       leg: 'highway', sev: 'major', cost: [3500, 6000] },
     // ---- Universal / age rules ----
-    { id: 'any-ev-battery', make: ['*'], model: '.', years: [2010, 2030], fuel: ['ev'],
+    { id: 'any-ev-battery', ask: "Do you have a battery health (state of health) report? What range does it get on a full charge?", make: ['*'], model: '.', years: [2010, 2030], fuel: ['ev'],
       title: 'Traction-battery health',
       why: 'An EV\'s battery is its most expensive part. Range loss above ~20% or any battery warning is a big negotiation point.',
       check: 'Compare the range shown at the current charge to the original rated range; ask for a battery-health (SOH) report.',
@@ -241,7 +241,7 @@
     var r = m.rule;
     return {
       id: 'g-' + r.id, gotcha: true, possible: m.possible, leg: r.leg,
-      text: r.title, how: r.check, why: r.why,
+      text: r.title, how: r.check, why: r.why, ask: r.ask || null,
       issues: [{ id: 'found', label: r.title, sev: r.sev, cost: r.cost }]
     };
   }
