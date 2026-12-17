@@ -7,6 +7,7 @@ var http = require('http');
 var fs = require('fs');
 var assert = require('assert');
 var { chromium } = require('playwright');
+var { webcrypto } = require('crypto');
 
 var ROOT = path.join(__dirname, '..');
 var SHOTS = process.argv[2];
@@ -70,37 +71,39 @@ function osrm() {
   });
 
   await page.goto(base);
-  // ---- Car ----
+  // ---- Home ----
+  assert.ok(await page.isVisible('text=Hi, I\'m Buddy!'));
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '0-welcome.png') });
   await page.fill('#f-vin', 'jn8as5mv4fw123456');
   await page.click('[data-act=decode]');
-  await page.waitForSelector('text=Decoded by NHTSA vPIC');
+  await page.waitForSelector('text=Found it: 2015 Nissan Rogue SV');
   assert.strictEqual(await page.inputValue('#f-model'), 'Rogue');
-  assert.strictEqual(await page.inputValue('#f-year'), '2015');
-  await page.waitForSelector('text=Jatco CVT judder');
-  assert.ok(await page.isVisible('text=possible: confirm engine/transmission'));
+  await page.waitForSelector('.gotchas >> text=Jatco CVT judder');
   await page.selectOption('#f-trans', 'cvt');
   await page.waitForSelector('.gcard:not(:has-text("possible"))');
   await page.fill('#f-asking', '14500');
   await page.press('#f-asking', 'Tab');
-  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '1-car.png'), fullPage: true });
+  await page.fill('#f-odo', '120000');
+  await page.press('#f-odo', 'Tab');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '1-home.png'), fullPage: true });
 
-  // ---- Walkaround ----
-  await page.click('.tabbar [data-tab=walk]');
+  // ---- Inspect (free: costs are locked) ----
+  await page.click('.tabbar [data-tab=inspect]');
   await page.click('#row-records [data-v=ok]');
   await page.click('details[data-sec=tires] summary');
   await page.click('#row-tread [data-v=issue]');
   await page.click('#row-tread input[value=four]');
   await page.fill('#row-tread textarea', 'Inner edges at the wear bars');
+  assert.ok(await page.isVisible('#row-tread .cost-row.locked'), 'cost locked on free');
   await page.click('details[data-sec=body] summary');
   await page.click('#row-rockers [data-v=issue]');
-  // Attach a photo (a tiny generated PNG) to the rocker finding.
   var png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mP8z8Dwn4EIwMjAwMDAAAAmCwP/kwKTxwAAAABJRU5ErkJggg==', 'base64');
   await page.setInputFiles('#row-rockers input[type=file]', { name: 'rust.png', mimeType: 'image/png', buffer: png });
   await page.waitForSelector('#row-rockers .thumb img[src^="blob:"]');
-  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '2-walkaround.png'), fullPage: false });
+  if (SHOTS) { await page.locator('#row-tread').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SHOTS, '2-inspect.png') }); }
 
-  // ---- Loop ----
-  await page.click('.tabbar [data-tab=loop]');
+  // ---- Drive ----
+  await page.click('.tabbar [data-tab=drive]');
   assert.strictEqual(await page.locator('#row-cvt-pull').count(), 1, 'CVT cue present');
   assert.strictEqual(await page.locator('#row-clutch-slip').count(), 0, 'manual cue absent');
   await page.fill('#addr', '100 Queen St W, Toronto');
@@ -109,52 +112,103 @@ function osrm() {
   var href = await page.getAttribute('a:has-text("Start in Google Maps")', 'href');
   assert.ok(/^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&origin=43\.653200,-79\.383200&destination=43\.653200,-79\.383200&travelmode=driving&waypoints=43\.662000,-79\.380000%7C/.test(href), href);
   assert.strictEqual(href.split('%7C').length, 3, 'lot + highway entry + exit');
-  var stats = await page.textContent('.route .stats');
-  assert.ok(/17 min/.test(stats), stats); // 690 s x 1.2 = 13.8 min drive + 3 min lot tests
-  assert.ok(await page.isVisible('svg.map path.line'));
-  // GPS path works too (same anchors come from the cache, so no second Overpass call).
+  assert.ok(/17 min/.test(await page.textContent('.route .stats')));
   var before = calls.filter(function (c) { return c === 'overpass'; }).length;
   await page.click('[data-act=gps]');
   await page.waitForSelector('a:has-text("Start in Google Maps")');
   assert.strictEqual(calls.filter(function (c) { return c === 'overpass'; }).length, before, 'anchor cache used');
-  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '3-loop.png'), fullPage: false });
-
+  if (SHOTS) { await page.evaluate(function () { window.scrollTo(0, 0); }); await page.screenshot({ path: path.join(SHOTS, '3-drive.png') }); }
   await page.click('details[data-leg="2"] summary');
   await page.click('#row-g-nissan-cvt [data-v=issue]');
   await page.click('#row-bearing [data-v=issue]');
-  if (SHOTS) {
-    await page.locator('details[data-leg="2"]').scrollIntoViewIfNeeded();
-    await page.screenshot({ path: path.join(SHOTS, '4-highway-leg.png'), fullPage: false });
-  }
 
-  // ---- Report ----
+  // ---- Price ----
+  await page.click('.tabbar [data-tab=price]');
+  var rows = [['14000', '60000'], ['12000', '100000'], ['10000', '140000']];
+  for (var i = 0; i < rows.length; i++) {
+    await page.fill('[data-comp="' + i + '"] [data-comp-f=price]', rows[i][0]);
+    await page.fill('[data-comp="' + i + '"] [data-comp-f=odo]', rows[i][1]);
+  }
+  await page.click('[data-act=add-comp]');
+  await page.fill('[data-comp="3"] [data-comp-f=price]', '13100');
+  await page.fill('[data-comp="3"] [data-comp-f=odo]', '80000');
+  await page.waitForSelector('#market-card >> text=middle price of your 4 listings');
+  assert.ok(await page.isVisible('#market-card .lock-btn'), 'fair price locked on free');
+
+  // ---- Report (free) ----
   await page.click('.tabbar [data-tab=report]');
-  var verdict = await page.textContent('.verdict');
-  assert.ok(/Walk away/.test(verdict), verdict);
-  var rows = await page.$$eval('.findings tbody tr', function (t) { return t.map(function (r) { return r.textContent; }); });
-  assert.strictEqual(rows.length, 4, rows.join('|'));
-  assert.ok(/Jatco CVT/.test(rows[0]), 'deal-breaker first');
-  // 4 tires 600-1400, rockers 300-900, CVT 3500-6000, bearing 300-700 => 4700-9000
-  assert.ok(/\$4,700–\$9,000/.test(await page.textContent('.findings tfoot')));
+  assert.ok(/Walk away/.test(await page.textContent('.verdict')));
+  assert.strictEqual(await page.locator('.findings li').count(), 4);
+  assert.ok(await page.isVisible('text=Unlock my offer'));
+  assert.strictEqual(await page.locator('#script').count(), 0, 'script hidden on free');
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '4-report-free.png'), fullPage: true });
+
+  // ---- Paywall (demo mode) ----
+  await page.click('text=Unlock my offer');
+  await page.waitForSelector('.sheet-card');
+  assert.ok(await page.isVisible('text=No subscription, nothing renews'));
+  if (SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: path.join(SHOTS, '5-paywall.png') }); }
+  await page.click('[data-act=buy][data-kind=car]');
+  await page.waitForSelector('#script');
+  // Base is the market price (~11,000 at 120,000 km) because asking (14,500) is above it.
   var ladder = await page.textContent('.ladder');
-  assert.ok(/\$5,500/.test(ladder) && /\$7,700/.test(ladder) && /\$9,800/.test(ladder), ladder);
-  var script = await page.inputValue('#script');
-  assert.ok(/2015 Nissan Rogue/.test(script) && /offer \$5,500/.test(script), script);
-  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '5-report.png'), fullPage: true });
+  assert.ok(/Starting from the market price/.test(await page.textContent('.offer')), 'market base');
+  assert.ok(/\$6,3\d\d|\$6,2\d\d|\$6,4\d\d/.test(ladder), ladder);
+  assert.ok(/\$4,700–\$9,000/.test(await page.textContent('.total')));
+  assert.ok(/Comparable cars are listed for around/.test(await page.inputValue('#script')));
+  assert.ok(/Deal Pass \(demo\)/.test(await page.textContent('#pass-chip')));
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '6-report-paid.png'), fullPage: true });
+  await page.click('.tabbar [data-tab=price]');
+  assert.ok(/Priced above market/.test(await page.textContent('#market-card')));
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '7-price.png'), fullPage: true });
 
   // ---- Persistence ----
   await page.reload();
   await page.click('.tabbar [data-tab=report]');
   assert.ok(/Walk away/.test(await page.textContent('.verdict')));
-  await page.click('.tabbar [data-tab=walk]');
+  await page.waitForSelector('#script');
+  await page.click('.tabbar [data-tab=inspect]');
   await page.click('details[data-sec=body] summary');
   await page.waitForSelector('#row-rockers .thumb img[src^="blob:"]');
 
   // ---- Units ----
-  await page.click('.tabbar [data-tab=car]');
+  await page.click('.tabbar [data-tab=home]');
+  await page.click('.settings summary');
   await page.selectOption('#f-s-units', 'mi');
-  await page.click('.tabbar [data-tab=loop]');
+  await page.click('.tabbar [data-tab=drive]');
   assert.ok(/20–30 mph/.test(await page.textContent('details[data-leg="0"] .road')), 'mph conversion');
+
+  // ---- Real purchase tokens (signed) on a fresh page with payments configured ----
+  var kp = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  var pub = await webcrypto.subtle.exportKey('jwk', kp.publicKey);
+  var ctx2 = await browser.newContext({ viewport: { width: 400, height: 860 } });
+  await ctx2.route(/js\/config\.js/, function (r) {
+    r.fulfill({ contentType: 'text/javascript', body: 'window.AB_CONFIG=' + JSON.stringify({ prices: { car: '$7.99', hunt: '$14.99', pro: '$12.99/mo' },
+      checkout: { car: 'https://buy.stripe.com/test_car', hunt: 'https://buy.stripe.com/test_hunt', pro: '' }, publicKeyJwk: { kty: 'EC', crv: 'P-256', x: pub.x, y: pub.y }, partners: {} }) + ';' });
+  });
+  var p2 = await ctx2.newPage();
+  p2.on('pageerror', function (e) { errors.push(e.message); });
+  async function token(payload, key) {
+    var head = Buffer.from(JSON.stringify(payload)).toString('base64url');
+    var sig = await webcrypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, Buffer.from(head));
+    return head + '.' + Buffer.from(sig).toString('base64url');
+  }
+  var other = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  await p2.goto(base + '#unlock=' + await token({ kind: 'hunt', sid: 'cs_fake', exp: Date.now() + 864e5 }, other.privateKey));
+  await p2.waitForSelector('#toast:has-text("isn\'t valid")');
+  assert.ok(/Free/.test(await p2.textContent('#pass-chip')), 'forged token rejected');
+  // Paywall in paid mode links to Stripe with the car id, and has no demo note.
+  await p2.click('#pass-chip');
+  assert.strictEqual(await p2.locator('.demo-note').count(), 0);
+  var nav = new Promise(function (res) { p2.route('https://buy.stripe.com/**', function (r) { res(r.request().url()); r.abort(); }); });
+  await p2.click('[data-act=buy][data-kind=hunt]');
+  var stripeUrl = await nav;
+  assert.ok(/^https:\/\/buy\.stripe\.com\/test_hunt\?client_reference_id=[a-z0-9]+$/.test(stripeUrl), stripeUrl);
+  await p2.goto(base + '#unlock=' + await token({ kind: 'hunt', sid: 'cs_real', exp: Date.now() + 30 * 864e5 }, kp.privateKey));
+  await p2.waitForSelector('#toast:has-text("Your pass is active")');
+  assert.ok(/Hunt Pass/.test(await p2.textContent('#pass-chip')));
+  assert.ok(!/unlock=/.test(p2.url()), 'token removed from the address bar');
+  await ctx2.close();
 
   assert.deepStrictEqual(errors, []);
   console.log('e2e ok; calls:', calls.join(','));

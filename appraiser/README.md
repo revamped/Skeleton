@@ -6,26 +6,55 @@ Open `index.html` in a browser, or use the hosted copy once GitHub Pages is on f
 
 ## The flow
 
-1. **Car**: type the VIN and tap **Decode**.
-   - Offline, it checks the format and check digit and reads the model year and make.
-   - Online, NHTSA's free vPIC service fills in the model, engine size, drive and fuel. It rarely includes the transmission, so the app asks you to confirm it, because the test-drive checklist depends on it.
-   - The **Gotcha sheet** lists known failure traps for that model and year: Nissan/Jatco CVTs, Ford PowerShift, Hyundai/Kia Theta II and Nu/Gamma engines, Mazda rust, EcoBoost coolant intrusion, GM 2.4 Ecotec, Subaru EJ25 head gaskets, VW EA888 tensioners, BMW N20 and others (34 rules in `js/data/gotchas.js`).
-   - Each trap says why it matters, how to check for it, which step to check it in, and a typical repair cost.
-2. **Walkaround**: guided checks covering paperwork, body and glass, tires and brakes, underbody, the engine bay (cold) and the cabin. Each check is **OK / Issue / N/A**.
-   - For an issue you pick what you found, and its repair estimate fills in (you can edit it). You can also add a note and photos.
-   - Photos are shrunk to about 200 KB and stay on the phone (IndexedDB).
-3. **Test loop**: the 15-Minute Diagnostic Loop (details below). The four legs carry checklists that match the drivetrain: automatic, CVT, dual-clutch, manual, hybrid, EV and AWD each get their own cues. Gotchas appear at the top of the leg where you test for them. **Read aloud** speaks a leg's brief for a passenger or at a red light.
-4. **Report**:
-   - A condition score out of 100 and a verdict. Any deal-breaker means "walk away or get a professional inspection".
-   - Coverage: how many checks are done. A watch-list trap you haven't checked yet gets a warning.
-   - The findings, sorted by severity, with a total repair range.
-   - An offer ladder:
-     - **open at**: asking price minus the high repair estimate
-     - **aim for**: asking price minus the midpoint
-     - **walk away above**: asking price minus the low estimate
-   - An offer script to copy, share or print.
+The app has five tabs. Buddy, the mascot, gives a tip in plain language at each step. The **Home** tab suggests what to do next.
 
-Everything is saved in the browser. Several appraisals can be kept and switched from the header.
+1. **Home**: type the VIN and tap **Look up**.
+   - Offline, it checks the VIN's format and check digit and reads the year and make.
+   - Online, NHTSA's free vPIC service fills in the model, engine, drive and fuel. It rarely includes the transmission, so you're asked to confirm it.
+   - **Known issues for this car** lists traps for that model and year (34 rules in `js/data/gotchas.js`). **Your plan** shows your progress through the four steps.
+2. **Inspect**: a walkaround covering paperwork, body, tires and brakes, underbody, engine bay and cabin. Mark each check **Looks good / Problem / Skip**.
+   - Tap **?** for what to look at and why.
+   - For a problem, pick what you found, then add a note and photos. Photos are stored on the phone only.
+3. **Drive**: the 15-Minute Diagnostic Loop (below). Each leg has checks that match the drivetrain, with the model's known issues at the top. **Read aloud** speaks a leg's brief.
+4. **Price**: enter 3–5 similar listings. Search shortcuts open Google, Facebook Marketplace, CarGurus and AutoTrader.
+   - With 3 or more listings that differ in mileage, the app fits price against mileage to estimate a fair price at this car's mileage. Otherwise it uses the median.
+   - It also says whether the asking price is above or below the market.
+5. **Report**: the condition score, a verdict (any deal-breaker means "walk away or get an inspection"), the problems found, and the total repairs.
+   - The offer ladder (open at / aim for / walk away above) starts from the market price when the car is overpriced, and from the asking price otherwise.
+   - There's an offer script to copy or share, and the page saves as a PDF.
+
+### Free and paid
+
+`STRATEGY.md` covers the research and the business model behind this split.
+
+| Free | With a pass |
+|---|---|
+| VIN lookup, car details | — |
+| First known issue in full; the others' titles and severity | All known issues with typical repair costs |
+| Full walkaround and drive checklists, photos, notes | Repair estimate for every problem (editable) |
+| Test-drive loop planning and Google Maps hand-off | — |
+| Median price of your listings | Fair price for this car's mileage, and whether the asking price is too high |
+| Score, verdict, list of problems | Repair totals, offer ladder, offer script, PDF/share |
+
+There are two passes, both one-time with nothing to renew:
+- **Deal Pass** ($7.99): one car, forever
+- **Car Hunt Pass** ($14.99): every car for 30 days
+
+**Pro** ($12.99 a month) is planned for flippers and inspectors. Prices are set in `js/config.js`.
+
+### Turning on real payments
+
+There are no accounts: a purchase gives a signed token, and the app checks it. While `js/config.js` has no checkout links, the paywall runs in **demo mode**: choosing a pass unlocks it locally for testing, and nothing is charged.
+
+1. Run `node appraiser/tools/make-keys.js`. Put the **public** key in `js/config.js` as `publicKeyJwk`, and keep the **private** key secret.
+2. In Stripe, create a Payment Link for each pass. Set each link's after-payment redirect to `https://<your-worker>/claim?session_id={CHECKOUT_SESSION_ID}`, then put the link URLs in `js/config.js` under `checkout`.
+3. Deploy `server/claim-worker.js` (a Cloudflare Worker, or any runtime with fetch and WebCrypto) with these settings:
+   - `STRIPE_SECRET_KEY`: a restricted key that can read Checkout Sessions
+   - `PRIVATE_JWK`: the private key from step 1
+   - `APP_URL`
+   - `LINK_CAR`, `LINK_HUNT`, `LINK_PRO`: the Payment Link IDs
+4. After a purchase, the worker confirms the payment and redirects to the app with `#unlock=<token>`. The app checks the signature with the public key, so a pass can't be forged by editing browser storage.
+5. Optional: partner links (a history report, a mobile inspection) go in `js/config.js` under `partners`. They appear on the report, labelled as partner links.
 
 ## How the loop is planned (`js/route.js`)
 
@@ -55,7 +84,12 @@ Everything is saved in the browser. Several appraisals can be kept and switched 
 | `js/route.js` | Loop planner (geocode, anchors, scoring, OSRM evaluation, Google/OSM links) |
 | `js/score.js` | Score, verdict, offer ladder and offer script |
 | `js/store.js` | localStorage for appraisals and settings; IndexedDB for photos |
-| `js/app.js` | The UI |
+| `js/market.js` | Fair price from comparable listings (mileage fit or median), price verdict, search links |
+| `js/pass.js`, `js/config.js` | Passes: checking the signed token, checkout links, demo mode; shop settings |
+| `js/ui.js` | Buddy mascot, icons, progress rings |
+| `server/claim-worker.js`, `tools/make-keys.js` | Payment claim endpoint and signing-key generator |
+| `STRATEGY.md` | Competitors, business model, pricing, growth and roadmap |
+| `js/app.js` | The screens (Home, Inspect, Drive, Price, Report) and the paywall |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and installation (`tools/make-icons.py` redraws the icons) |
 | `tools/test.js` | Unit tests: `node appraiser/tools/test.js` |
 | `tools/e2e.js` | Browser test of the whole flow, with the services mocked: `node appraiser/tools/e2e.js [screenshot-dir]` (needs Playwright) |

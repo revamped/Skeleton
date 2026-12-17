@@ -1,0 +1,14 @@
+/*
+ * Shop settings. Fill in the Stripe Payment Link URLs and the public key to take real payments; while the
+ * checkout links are empty, the paywall runs in demo mode (test unlocks only, nothing is charged).
+ */
+window.AB_CONFIG = {
+  prices: { car: '$7.99', hunt: '$14.99', pro: '$12.99/mo' },
+  checkout: { car: '', hunt: '', pro: '' },
+  publicKeyJwk: null,
+  // Partner links shown at the moments they help (history report, professional inspection). Leave empty to hide.
+  partners: {
+    history: { label: 'Get a vehicle history report', url: '' },
+    inspection: { label: 'Book a mobile mechanic inspection', url: '' }
+  }
+};

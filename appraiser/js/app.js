@@ -1,38 +1,39 @@
-/* Appraiser Buddy UI: Car -> Walkaround -> Loop -> Report. */
+/* Appraiser Buddy UI: Home -> Inspect -> Drive -> Price -> Report, with free and paid (pass) features. */
 (function () {
   'use strict';
   var AB = window.AB, CL = AB.checklists, G = AB.gotchas, R = AB.route, S = AB.score, V = AB.vin, ST = AB.store;
+  var M = AB.market, PASS = AB.pass, U = AB.ui, CFG = window.AB_CONFIG || PASS.CONFIG;
 
   var list = ST.load();
   var settings = ST.settings();
   var cur = list.filter(function (a) { return a.id === ST.current(); })[0] || list[0];
   if (!cur) { cur = ST.blank(); list.unshift(cur); }
-  var tab = 'car';
-  var openSec = {};      // which walkaround sections are expanded
-  var openHow = {};      // which "how to check" notes are expanded
-  var planning = false, planMsg = '', planErr = '';
-  var decodeMsg = '';
+  var TABS = ['home', 'inspect', 'drive', 'price', 'report'];
+  var tab = TABS.indexOf(location.hash.slice(1)) >= 0 ? location.hash.slice(1) : 'home';
+  var openSec = {}, openHow = {};
+  var planning = false, planMsg = '', planErr = '', decodeMsg = '';
+  var showDetails = false;
 
   var $ = function (s, el) { return (el || document).querySelector(s); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var I = U.icon;
 
   function persist() {
     cur.updated = Date.now();
     if (!ST.save(list)) toast('Storage is full: delete old appraisals to keep saving.');
     ST.setCurrent(cur.id);
   }
+  function paid() { return PASS.has(cur.id); }
 
-  // Speeds in data are written as {50} km/h.
   function speeds(s) {
     return String(s).replace(/\{(\d+)\}/g, function (m, n) {
       return settings.units === 'mi' ? Math.round(n / 1.609 / 5) * 5 + ' mph' : n + ' km/h';
-    }).replace(/(\d+ (?:km\/h|mph))–(\d+ (?:km\/h|mph))/g, function (m, a, b) {
-      return a.split(' ')[0] + '–' + b; // "40 km/h–80 km/h" -> "40–80 km/h"
-    });
+    }).replace(/(\d+ (?:km\/h|mph))–(\d+ (?:km\/h|mph))/g, function (m, a, b) { return a.split(' ')[0] + '–' + b; });
   }
   function money(n) { return S.money(n, settings.currency); }
   function range(c) { return S.range(c, settings.currency); }
   function km(n) { return settings.units === 'mi' ? (n / 1.609).toFixed(1) + ' mi' : n.toFixed(1) + ' km'; }
+  function odoUnit() { return settings.units === 'mi' ? 'mi' : 'km'; }
 
   // ---------- item sets ----------
   function tags() { return CL.tagsFor(cur.vehicle); }
@@ -47,44 +48,49 @@
     return out;
   }
   function legItems(leg) { var t = tags(); return leg.items.filter(function (it) { return CL.applies(it, t); }); }
-  function allItems() {
-    var out = walkItems();
-    CL.LEGS.forEach(function (l) { out = out.concat(legItems(l)); });
-    return out.concat(gotchaItems());
-  }
+  function driveItems() { var out = []; CL.LEGS.forEach(function (l) { out = out.concat(legItems(l)); }); return out; }
+  function allItems() { return walkItems().concat(driveItems(), gotchaItems()); }
   function itemById(id) { return allItems().filter(function (i) { return i.id === id; })[0]; }
   function st(id) { return cur.state[id] || {}; }
+  function done(items) { return items.filter(function (i) { return st(i.id).status; }).length; }
+  function market() { return M.estimate(cur.comps || [], cur.vehicle.odo); }
 
-  // ---------- item row ----------
+  // ---------- shared pieces ----------
   function sevChip(sev) { return '<span class="sev sev-' + sev + '">' + CL.SEVERITY[sev].label + '</span>'; }
+  function lockBtn(text) { return '<button class="lock-btn" data-act="paywall">' + I('lock') + '<span>' + esc(text || 'Unlock') + '</span></button>'; }
+  function tip(mood, html) { return '<div class="tip">' + U.buddy(mood, 58) + '<div class="bubble">' + html + '</div></div>'; }
+
   function row(it) {
     var s = st(it.id), status = s.status || '';
     var h = '<div class="item ' + (status ? 'is-' + status : '') + (it.gotcha ? ' gotcha' : '') + '" id="row-' + esc(it.id) + '" data-item="' + esc(it.id) + '">';
-    h += '<div class="item-main"><div class="item-text">' + (it.gotcha ? '<span class="tag">VIN watch-list' + (it.possible ? ' · possible' : '') + '</span> ' : '') + esc(speeds(it.text)) + '</div>';
-    if (it.how || it.why) h += '<button class="link how-btn" data-act="how" aria-expanded="' + !!openHow[it.id] + '">' + (openHow[it.id] ? 'Hide' : 'How to check') + '</button>';
+    h += '<div class="item-main"><div class="item-text">' + (it.gotcha ? '<span class="tag">' + I('spark') + 'Known issue' + (it.possible ? ' · possible' : '') + '</span>' : '') + esc(speeds(it.text)) + '</div>';
+    if (it.how || it.why) h += '<button class="how-btn" data-act="how" aria-expanded="' + !!openHow[it.id] + '" aria-label="How to check">' + (openHow[it.id] ? '–' : '?') + '</button>';
     h += '</div>';
     if ((it.how || it.why) && openHow[it.id]) {
-      h += '<div class="how">' + (it.why ? '<p>' + esc(speeds(it.why)) + '</p>' : '') + (it.how ? '<p><b>Check:</b> ' + esc(speeds(it.how)) + '</p>' : '') + '</div>';
+      h += '<div class="how">' + (it.why ? '<p>' + esc(speeds(it.why)) + '</p>' : '') + (it.how ? '<p><b>How to check:</b> ' + esc(speeds(it.how)) + '</p>' : '') + '</div>';
     }
-    h += '<div class="seg" role="group" aria-label="Result">' +
-      btn('ok', 'OK', status) + btn('issue', 'Issue', status) + btn('na', 'N/A', status) + '</div>';
+    h += '<div class="seg" role="group" aria-label="Result">' + btn('ok', 'Looks good', status) + btn('issue', 'Problem', status) + btn('na', 'Skip', status) + '</div>';
     if (status === 'issue') {
       var chosen = s.issue || it.issues[0].id;
       h += '<div class="issue-box">';
       if (it.issues.length > 1) {
-        h += '<div class="issue-pick">' + it.issues.map(function (x) {
-          return '<label class="radio"><input type="radio" name="iss-' + esc(it.id) + '" value="' + esc(x.id) + '"' + (x.id === chosen ? ' checked' : '') + ' data-act="pick"> ' + esc(x.label) + ' ' + sevChip(x.sev) + '</label>';
+        h += '<p class="mini-label">What did you find?</p><div class="issue-pick">' + it.issues.map(function (x) {
+          return '<label class="radio"><input type="radio" name="iss-' + esc(it.id) + '" value="' + esc(x.id) + '"' + (x.id === chosen ? ' checked' : '') + ' data-act="pick"><span>' + esc(x.label) + '</span>' + sevChip(x.sev) + '</label>';
         }).join('') + '</div>';
       } else {
         h += '<div class="issue-one">' + esc(it.issues[0].label) + ' ' + sevChip(it.issues[0].sev) + '</div>';
       }
       var iss = it.issues.filter(function (x) { return x.id === chosen; })[0] || it.issues[0];
       var c = s.cost || iss.cost;
-      h += '<div class="cost-row"><span>Repair estimate</span> ' + esc(settings.currency) +
-        '<input type="number" inputmode="numeric" min="0" step="50" class="cost" data-act="cost" data-i="0" value="' + c[0] + '" aria-label="Low estimate">–' +
-        '<input type="number" inputmode="numeric" min="0" step="50" class="cost" data-act="cost" data-i="1" value="' + c[1] + '" aria-label="High estimate">' +
-        (s.cost ? ' <button class="link" data-act="reset-cost">reset</button>' : '') + '</div>';
-      h += '<textarea class="note" data-act="note" rows="2" placeholder="Note (what you saw or heard)">' + esc(s.note || '') + '</textarea>';
+      if (paid()) {
+        h += '<div class="cost-row"><span>Repair estimate</span>' + esc(settings.currency) +
+          '<input type="number" inputmode="numeric" min="0" step="50" class="cost" data-act="cost" data-i="0" value="' + c[0] + '" aria-label="Low estimate">–' +
+          '<input type="number" inputmode="numeric" min="0" step="50" class="cost" data-act="cost" data-i="1" value="' + c[1] + '" aria-label="High estimate">' +
+          (s.cost ? ' <button class="link" data-act="reset-cost">reset</button>' : '') + '</div>';
+      } else if (c[1]) {
+        h += '<div class="cost-row locked"><span>Repair estimate</span><span class="blur">' + esc(settings.currency) + '1,234–2,345</span>' + lockBtn('See the cost') + '</div>';
+      }
+      h += '<textarea class="note" data-act="note" rows="2" placeholder="Note: what you saw or heard">' + esc(s.note || '') + '</textarea>';
       h += photoStrip(it.id);
       h += '</div>';
     }
@@ -97,30 +103,8 @@
     var ids = cur.photos[owner] || [];
     return '<div class="photos" data-owner="' + esc(owner) + '">' + ids.map(function (p) {
       return '<span class="thumb"><img data-photo="' + p + '" alt="Inspection photo"><button class="x" data-act="del-photo" data-photo-id="' + p + '" aria-label="Delete photo">×</button></span>';
-    }).join('') + '<label class="add-photo">📷 Add photo<input type="file" accept="image/*" capture="environment" data-act="photo" hidden></label></div>';
+    }).join('') + '<label class="add-photo">' + I('camera') + 'Photo<input type="file" accept="image/*" capture="environment" data-act="photo" hidden></label></div>';
   }
-
-  // ---------- tabs ----------
-  function render() {
-    document.querySelectorAll('.tabbar button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'); });
-    var html = tab === 'car' ? carTab() : tab === 'walk' ? walkTab() : tab === 'loop' ? loopTab() : reportTab();
-    $('#main').innerHTML = html;
-    renderPicker();
-    loadThumbs();
-  }
-
-  function renderPicker() {
-    var sel = $('#pick');
-    sel.innerHTML = list.map(function (a) {
-      return '<option value="' + a.id + '"' + (a.id === cur.id ? ' selected' : '') + '>' + esc(title(a)) + '</option>';
-    }).join('');
-  }
-  function title(a) {
-    var v = a.vehicle;
-    var t = [v.year, v.make && V.titleCase(v.make), v.model].filter(Boolean).join(' ');
-    return t || 'New appraisal · ' + new Date(a.created).toLocaleDateString();
-  }
-
   function field(id, label, val, attrs) {
     return '<label class="field"><span>' + label + '</span><input id="f-' + id + '" data-field="' + id + '" value="' + esc(val == null ? '' : val) + '" ' + (attrs || '') + '></label>';
   }
@@ -129,115 +113,167 @@
       return '<option value="' + o[0] + '"' + (o[0] === val ? ' selected' : '') + '>' + o[1] + '</option>';
     }).join('') + '</select></label>';
   }
+  function title(a) {
+    var v = a.vehicle;
+    var t = [v.year, v.make && V.titleCase(v.make), v.model].filter(Boolean).join(' ');
+    return t || 'New car · ' + new Date(a.created).toLocaleDateString();
+  }
 
-  function carTab() {
-    var v = cur.vehicle, g = gotchaItems();
-    var h = '<section class="card"><h2>The car</h2>' +
-      '<div class="vin-row">' + field('vin', 'VIN', v.vin, 'maxlength="17" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="17 characters, dash or door jamb"') +
-      '<button class="btn primary" data-act="decode">Decode</button></div>' +
-      (decodeMsg ? '<p class="hint">' + decodeMsg + '</p>' : '') +
-      '<div class="grid">' +
-      field('year', 'Year', v.year, 'inputmode="numeric" maxlength="4"') +
+  // ---------- render ----------
+  function render() {
+    document.querySelectorAll('.tabbar button').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.tab === tab);
+      b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
+    });
+    $('#main').innerHTML = ({ home: homeTab, inspect: inspectTab, drive: driveTab, price: priceTab, report: reportTab })[tab]();
+    renderTop();
+    loadThumbs();
+  }
+  function renderTop() {
+    $('#pick').innerHTML = list.map(function (a) {
+      return '<option value="' + a.id + '"' + (a.id === cur.id ? ' selected' : '') + '>' + esc(title(a)) + '</option>';
+    }).join('');
+    var p = PASS.active(cur.id);
+    $('#pass-chip').innerHTML = p ? I('check') + (p.kind === 'car' ? 'Deal Pass' : p.kind === 'pro' ? 'Pro' : 'Hunt Pass') + (p.demo ? ' (demo)' : '') : I('spark') + 'Free';
+    $('#pass-chip').classList.toggle('on', !!p);
+  }
+  function go(t) { tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo(0, 0); }
+
+  // ---------- Home ----------
+  function homeTab() {
+    var v = cur.vehicle, g = gotchaItems(), hasCar = v.make && v.year;
+    var w = walkItems().concat(g.filter(function (x) { return x.leg === 'walkaround'; }));
+    var d = driveItems().concat(g.filter(function (x) { return x.leg !== 'walkaround'; }));
+    var comps = (cur.comps || []).filter(function (c) { return +c.price > 0; }).length;
+    var res = S.compute(allItems(), cur.state, v.asking, market());
+    var h = '';
+    var greet = !hasCar
+      ? '<b>Hi, I\'m Buddy!</b> Let\'s check out a used car together. No car knowledge needed: I\'ll tell you what to look at, what it means, and what to pay.'
+      : nextStep(w, d, comps);
+    h += '<section class="hero">' + U.buddy(hasCar ? 'happy' : 'party', 92) + '<div class="bubble big">' + greet + '</div></section>';
+
+    h += '<section class="card"><div class="card-head"><h2>' + (hasCar ? esc(title(cur)) : 'Which car are we looking at?') + '</h2></div>' +
+      '<div class="vin-row">' + field('vin', 'VIN (on the dash or door frame)', v.vin, 'maxlength="17" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="17 characters"') +
+      '<button class="btn primary" data-act="decode">Look up</button></div>' +
+      (decodeMsg ? '<p class="note-line">' + decodeMsg + '</p>' : '') +
+      '<div class="grid">' + field('year', 'Year', v.year, 'inputmode="numeric" maxlength="4"') +
       field('make', 'Make', v.make && V.titleCase(v.make), 'list="makes" autocomplete="off"') +
       field('model', 'Model', v.model, 'autocomplete="off"') +
-      field('trim', 'Trim / series', v.trim, 'autocomplete="off"') +
+      field('asking', 'Asking price', v.asking, 'inputmode="numeric" placeholder="' + esc(settings.currency) + '"') + '</div>';
+    var more = showDetails || !v.transKnown;
+    h += '<details class="more"' + (more ? ' open' : '') + ' data-more="1"><summary>Engine, transmission & mileage</summary><div class="grid">' +
+      field('trim', 'Trim', v.trim, 'autocomplete="off"') +
       field('disp', 'Engine (litres)', v.disp, 'inputmode="decimal" placeholder="e.g. 2.5"') +
-      select('trans', 'Transmission', v.trans, [['auto', 'Automatic'], ['cvt', 'CVT'], ['dct', 'Dual-clutch (DCT)'], ['manual', 'Manual']]) +
+      select('trans', 'Transmission', v.trans, [['auto', 'Automatic'], ['cvt', 'CVT (no gears)'], ['dct', 'Dual-clutch'], ['manual', 'Manual / stick']]) +
       select('fuel', 'Fuel', v.fuel, [['gas', 'Gasoline'], ['diesel', 'Diesel'], ['hybrid', 'Hybrid'], ['ev', 'Electric']]) +
-      select('drive', 'Drive', v.drive, [['fwd', 'FWD'], ['rwd', 'RWD'], ['awd', 'AWD'], ['4wd', '4WD']]) +
-      field('odo', 'Odometer (' + (settings.units === 'mi' ? 'mi' : 'km') + ')', v.odo, 'inputmode="numeric"') +
-      field('asking', 'Asking price (' + esc(settings.currency) + ')', v.asking, 'inputmode="numeric"') +
-      '</div>' +
-      (!v.transKnown && v.fuel !== 'ev' ? '<p class="hint warn">Confirm the transmission: the test-drive checklist changes with it (CVTs, dual-clutches and manuals each fail differently).</p>' : '') +
-      '</section>';
+      select('drive', 'Drive', v.drive, [['fwd', 'Front-wheel'], ['rwd', 'Rear-wheel'], ['awd', 'All-wheel'], ['4wd', '4x4']]) +
+      field('odo', 'Odometer (' + odoUnit() + ')', v.odo, 'inputmode="numeric"') + '</div>' +
+      (!v.transKnown && v.fuel !== 'ev' ? '<p class="note-line warn">Not sure about the transmission? Ask the seller or check the listing. CVTs, dual-clutches and manuals fail in different ways, so the test drive changes.</p>' : '') +
+      '</details></section>';
 
-    h += '<section class="card"><h2>Gotcha sheet</h2>';
-    if (!v.make || !v.year) h += '<p class="muted">Decode the VIN or enter year, make and model to see known failure traps for this car.</p>';
-    else if (!g.length) h += '<p class="muted">No known model-specific traps on file for this car. The full walkaround and loop still apply.</p>';
-    else {
-      h += '<p class="muted">Known failure traps for this model and year. Each one is checked off in the step where it shows (marked below), and counts in the report.</p>';
-      g.forEach(function (it) {
-        var s = st(it.id);
-        var iss = it.issues[0];
-        h += '<div class="gcard' + (s.status ? ' is-' + s.status : '') + '"><div class="gtitle">' + esc(it.text) + ' ' + sevChip(iss.sev) + (it.possible ? ' <span class="tag">possible: confirm engine/transmission</span>' : '') + '</div>' +
-          '<p>' + esc(speeds(it.why)) + '</p><p><b>Check:</b> ' + esc(speeds(it.how)) + '</p>' +
-          '<p class="gmeta">Where: <b>' + legName(it.leg) + '</b>' + (iss.cost[1] ? ' · Typical repair ' + range(iss.cost) : '') +
-          (s.status ? ' · <b>' + (s.status === 'ok' ? 'Checked OK' : s.status === 'issue' ? 'Symptoms found' : 'N/A') + '</b>' : '') + '</p></div>';
-      });
-    }
-    h += '</section>';
+    if (hasCar) h += gotchaCard(g);
 
-    h += '<section class="card"><h2>Settings</h2><div class="grid">' +
+    h += '<section class="card"><h2>Your plan</h2><div class="journey">' +
+      step('inspect', '1', 'Look it over', '10 min walkaround with photos', done(w) / (w.length || 1), done(w) + '/' + w.length) +
+      step('drive', '2', 'Test-drive loop', 'A 15-min route that catches what sellers hide', done(d) / (d.length || 1), done(d) + '/' + d.length) +
+      step('price', '3', 'Check the price', 'Compare with similar cars for sale', Math.min(comps, 3) / 3, comps + '/3') +
+      step('report', '4', 'Make your offer', 'Score, repair costs and what to say', res.coverage, res.checked ? res.score + '' : '–') +
+      '</div></section>';
+
+    h += '<details class="card settings"><summary>' + I('gear') + '<h2>Settings & saved cars</h2></summary><div class="grid">' +
       select('s-units', 'Units', settings.units, [['km', 'km and km/h'], ['mi', 'miles and mph']]) +
       field('s-currency', 'Currency symbol', settings.currency, 'maxlength="4"') +
-      select('s-voice', 'Voice prompts on the loop', settings.voice ? 'on' : 'off', [['on', 'On'], ['off', 'Off']]) +
-      '</div><div class="row-btns"><button class="btn" data-act="new">New appraisal</button><button class="btn danger" data-act="delete">Delete this appraisal</button></div></section>';
+      select('s-voice', 'Voice tips on the drive', settings.voice ? 'on' : 'off', [['on', 'On'], ['off', 'Off']]) +
+      '</div><div class="row-btns"><button class="btn" data-act="new">' + I('plus') + 'Check another car</button><button class="btn danger" data-act="delete">Delete this car</button>' +
+      (PASS.demo() && PASS.list().some(function (p) { return p.demo; }) ? '<button class="btn" data-act="clear-demo">Reset demo passes</button>' : '') + '</div></details>';
     return h;
+  }
+  function nextStep(w, d, comps) {
+    if (!done(w)) return 'Nice! Start with a <b>walkaround</b>. Ask the seller <b>not to start the car</b> before you arrive: a cold engine tells the truth.';
+    if (done(w) < w.length * 0.6) return 'Good start! Keep going on the <b>walkaround</b>: ' + (w.length - done(w)) + ' checks left.';
+    if (!done(d)) return 'Walkaround done! Now the <b>test-drive loop</b>: I\'ll plan a route that includes the highway, so nothing gets hidden.';
+    if (comps < 3) return 'Almost there. Add <b>3 similar listings</b> so we know what this car is really worth.';
+    return 'All set! Your <b>report</b> has the score and what to offer.';
+  }
+  function step(t, n, name, sub, frac, label) {
+    return '<button class="step" data-act="tab" data-tab="' + t + '">' + U.ring(frac, label, frac >= 1 ? 'full' : '') +
+      '<span class="step-text"><b>' + n + '. ' + name + '</b><small>' + sub + '</small></span>' + I('arrow', 'chev') + '</button>';
+  }
+  function gotchaCard(g) {
+    var h = '<section class="card gotchas"><div class="card-head"><h2>Known issues for this car</h2><span class="count">' + g.length + '</span></div>';
+    if (!g.length) return h + '<p class="muted">No model-specific problems on file for this one. The full inspection still applies.</p></section>';
+    h += '<p class="muted">Problems this model and year are known for, and where to check for each one.</p>';
+    g.forEach(function (it, i) {
+      var s = st(it.id), iss = it.issues[0];
+      var open = paid() || i === 0;
+      h += '<div class="gcard' + (s.status ? ' is-' + s.status : '') + (open ? '' : ' locked') + '"><div class="gtitle">' + sevChip(iss.sev) + ' ' + esc(it.text) + (it.possible ? ' <span class="tag">possible</span>' : '') + '</div>';
+      if (open) {
+        h += '<p>' + esc(speeds(it.why)) + '</p><p><b>How to check:</b> ' + esc(speeds(it.how)) + '</p>' +
+          '<p class="gmeta">Check during: <b>' + legName(it.leg) + '</b>' + (iss.cost[1] ? ' · Typical repair ' + (paid() ? range(iss.cost) : '<span class="blur">$0,000</span>') : '') + '</p>';
+      } else {
+        h += '<p class="blur-text">Why this fails on this model, what it sounds and feels like, and what it costs to fix.</p>';
+      }
+      h += '</div>';
+    });
+    if (!paid() && g.length > 1) h += '<div class="unlock-row">' + lockBtn('See all ' + g.length + ' with repair costs') + '</div>';
+    return h + '</section>';
   }
   function legName(id) {
     if (id === 'walkaround') return 'Walkaround';
     var l = CL.LEGS.filter(function (x) { return x.id === id; })[0];
-    return l ? 'Loop leg ' + l.n + ': ' + l.title : id;
+    return l ? 'Drive, leg ' + l.n + ' (' + l.title + ')' : id;
   }
 
+  // ---------- Inspect ----------
   function progress(items) {
-    var done = items.filter(function (i) { return st(i.id).status; }).length;
-    var bad = items.filter(function (i) { return st(i.id).status === 'issue'; }).length;
-    return '<span class="prog">' + done + '/' + items.length + (bad ? ' · <b class="badtxt">' + bad + ' issue' + (bad > 1 ? 's' : '') + '</b>' : '') + '</span>';
+    var d = done(items), bad = items.filter(function (i) { return st(i.id).status === 'issue'; }).length;
+    return '<span class="prog">' + (bad ? '<b class="badtxt">' + bad + ' problem' + (bad > 1 ? 's' : '') + '</b> · ' : '') + d + '/' + items.length + '</span>';
   }
-
-  function walkTab() {
+  function inspectTab() {
     var t = tags();
     var gw = gotchaItems().filter(function (i) { return i.leg === 'walkaround'; });
-    var h = '<p class="lead">Walk the car in daylight before you drive it. Photograph anything you flag: it backs up your offer.</p>';
-    if (gw.length) h += secCard('gw', 'VIN watch-list', gw, null);
-    CL.WALKAROUND.forEach(function (sec) {
-      var items = sec.items.filter(function (it) { return CL.applies(it, t); });
-      h += secCard(sec.id, sec.title, items, sec.photo);
-    });
+    var h = tip('think', 'Go in <b>daylight</b>, take your time, and tap <b>?</b> on anything you\'re unsure about. Photos of problems back up your offer later.');
+    if (gw.length) h += secCard('gw', 'Known issues to check', gw, null);
+    CL.WALKAROUND.forEach(function (sec) { h += secCard(sec.id, sec.title, sec.items.filter(function (it) { return CL.applies(it, t); }), sec.photo); });
     return h;
   }
   function secCard(id, ttl, items, photo) {
     var open = openSec[id] !== undefined ? openSec[id] : id === 'gw' || id === 'papers';
     var h = '<details class="card sec" data-sec="' + id + '"' + (open ? ' open' : '') + '><summary><h2>' + esc(ttl) + '</h2>' + progress(items) + '</summary>';
-    if (photo) h += '<div class="photo-prompt"><span>📸 ' + esc(photo) + '</span>' + photoStrip('sec:' + id) + '</div>';
-    h += items.map(row).join('') + '</details>';
-    return h;
+    if (photo) h += '<div class="photo-prompt"><span>' + I('camera') + esc(photo) + '</span>' + photoStrip('sec:' + id) + '</div>';
+    return h + items.map(row).join('') + '</details>';
   }
 
-  function loopTab() {
+  // ---------- Drive ----------
+  function driveTab() {
     var r = cur.route;
-    var h = '<section class="card"><h2>15-Minute Diagnostic Loop</h2>' +
-      '<p class="muted">Sellers like a 5-minute loop that never passes 50 km/h. This plans a 12–18 minute round trip from the car\'s location that includes residential streets, a parking lot, a highway merge and a stop-and-go return.</p>' +
-      '<div class="vin-row"><label class="field grow"><span>Seller\'s address (or "lat, lon")</span><input id="addr" value="' + esc(cur.addr || '') + '" placeholder="123 Main St, Springfield" autocomplete="street-address"></label></div>' +
-      '<div class="row-btns"><button class="btn" data-act="gps"' + (planning ? ' disabled' : '') + '>📍 Use my location</button><button class="btn primary" data-act="plan"' + (planning ? ' disabled' : '') + '>' + (r ? 'Re-plan route' : 'Plan route') + '</button></div>' +
-      (planMsg ? '<p class="hint" role="status">' + esc(planMsg) + '</p>' : '') +
-      (planErr ? '<p class="hint bad" role="alert">' + esc(planErr) + '</p>' : '') + '</section>';
+    var h = tip('happy', '<b>You</b> drive, not the seller. I\'ll plan a 15-minute loop with side streets, a parking lot, the highway and stop-and-go traffic, because that\'s where problems show up.');
+    h += '<section class="card"><h2>Plan the test-drive loop</h2>' +
+      '<label class="field"><span>Where\'s the car? (address, or "lat, lon")</span><input id="addr" value="' + esc(cur.addr || '') + '" placeholder="123 Main St, Springfield" autocomplete="street-address"></label>' +
+      '<div class="row-btns"><button class="btn" data-act="gps"' + (planning ? ' disabled' : '') + '>' + I('pin') + 'I\'m at the car</button><button class="btn primary" data-act="plan"' + (planning ? ' disabled' : '') + '>' + (r ? 'Plan again' : 'Plan my route') + '</button></div>' +
+      (planMsg ? '<p class="note-line" role="status">' + esc(planMsg) + '</p>' : '') +
+      (planErr ? '<p class="note-line bad" role="alert">' + esc(planErr) + '</p>' : '') + '</section>';
     if (r) {
-      h += '<section class="card route"><div class="stats"><div><b>' + r.totalMin + ' min</b><span>total, incl. lot tests</span></div><div><b>' + km(r.km) + '</b><span>distance</span></div><div><b>' + km(r.fastKm) + '</b><span>at highway speed</span></div></div>' +
+      h += '<section class="card route"><div class="stats"><div><b>' + r.totalMin + ' min</b><span>total</span></div><div><b>' + km(r.km) + '</b><span>distance</span></div><div><b>' + km(r.fastKm) + '</b><span>at highway speed</span></div></div>' +
         mapSvg(r) +
-        (r.warnings || []).map(function (w) { return '<p class="hint warn">' + esc(w) + '</p>'; }).join('') +
-        '<a class="btn primary big" href="' + esc(r.gmaps) + '" target="_blank" rel="noopener">▶ Start in Google Maps</a>' +
-        '<p class="small muted">Google Maps gives voice navigation and Android Auto/CarPlay. The waypoints are the parking lot and where the route joins and leaves the highway, so it follows this loop. <a href="' + esc(r.osm) + '" target="_blank" rel="noopener">Check the route on OpenStreetMap</a>' +
-        (r.tries && r.tries.length > 1 ? ' · Tried ' + r.tries.length + ' highway options.' : '') + '</p></section>';
+        (r.warnings || []).map(function (w) { return '<p class="note-line warn">' + esc(w) + '</p>'; }).join('') +
+        '<a class="btn primary big" href="' + esc(r.gmaps) + '" target="_blank" rel="noopener">' + I('drive') + 'Start in Google Maps</a>' +
+        '<p class="small muted">Turn-by-turn voice directions, Android Auto and CarPlay. <a href="' + esc(r.osm) + '" target="_blank" rel="noopener">Preview on OpenStreetMap</a></p></section>';
     }
     var leg = cur.leg || 0;
-    h += '<div class="voice-row"><span class="muted small">Passenger or at a red light: tap a leg to hear its brief.</span></div>';
     CL.LEGS.forEach(function (l, i) {
       var items = gotchaItems().filter(function (g) { return g.leg === l.id; }).concat(legItems(l));
       var lr = r && r.legs ? legStats(r, l.id) : '';
       h += '<details class="card leg' + (i === leg ? ' current' : '') + '" data-leg="' + i + '"' + (i === leg ? ' open' : '') + '>' +
         '<summary><span class="legno">' + l.n + '</span><h2>' + esc(l.title) + '</h2>' + progress(items) + '</summary>' +
-        '<p class="road">' + esc(speeds(l.road)) + (lr ? ' · ' + lr : '') + '</p>' +
-        '<p>' + esc(speeds(l.brief)) + '</p>' +
-        '<div class="row-btns"><button class="btn" data-act="say" data-leg="' + i + '">🔊 Read aloud</button>' +
-        (i < CL.LEGS.length - 1 ? '<button class="btn" data-act="next-leg" data-leg="' + i + '">Next leg ›</button>' : '<button class="btn primary" data-act="tab" data-tab="report">See the report ›</button>') + '</div>' +
+        '<p class="road">' + esc(speeds(l.road)) + (lr ? ' · ' + lr : '') + '</p><p>' + esc(speeds(l.brief)) + '</p>' +
+        '<div class="row-btns"><button class="btn" data-act="say" data-leg="' + i + '">' + I('speaker') + 'Read aloud</button>' +
+        (i < CL.LEGS.length - 1 ? '<button class="btn" data-act="next-leg" data-leg="' + i + '">Next leg' + I('arrow') + '</button>' : '<button class="btn primary" data-act="tab" data-tab="price">Check the price' + I('arrow') + '</button>') + '</div>' +
         items.map(row).join('') + '</details>';
     });
     return h;
   }
   function legStats(r, id) {
-    // OSRM legs: [start->lot, lot->highway, highway->start] (or 2 legs without a lot).
     var L = r.legs, hasLot = L.length === 3;
     if (id === 'crawl' && hasLot) return '~' + Math.round(L[0].min) + ' min, ' + km(L[0].km);
     if (id === 'lot') return hasLot ? '~' + R.LOT_STOP_MIN + ' min of tests' : 'any quiet lot on the way';
@@ -245,12 +281,10 @@
     if (id === 'return') { var y = L[L.length - 1]; return '~' + Math.round(y.min) + ' min, ' + km(y.km); }
     return '';
   }
-
-  // A small keyless map: the route line projected into an SVG, with start, lot and highway markers.
   function mapSvg(r) {
     var pts = r.path || [];
     if (pts.length < 2) return '';
-    var W = 340, H = 220, pad = 16;
+    var W = 340, H = 210, pad = 18;
     var all = pts.concat([[r.origin.lat, r.origin.lon]]);
     var k = Math.cos(r.origin.lat * Math.PI / 180);
     var xs = all.map(function (p) { return p[1] * k; }), ys = all.map(function (p) { return p[0]; });
@@ -262,56 +296,136 @@
     function mark(p, label, cls) {
       if (!p) return '';
       var q = P(p.lat, p.lon);
-      return '<g class="mk ' + cls + '"><circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="9"/><text x="' + q[0].toFixed(1) + '" y="' + (q[1] + 4).toFixed(1) + '">' + label + '</text></g>';
+      return '<g class="mk ' + cls + '"><circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="10"/><text x="' + q[0].toFixed(1) + '" y="' + (q[1] + 4).toFixed(1) + '">' + label + '</text></g>';
     }
-    return '<svg class="map" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Route sketch: start, parking lot, highway stretch, back to start">' +
-      '<path d="' + d + '" class="line"/>' +
-      (r.stretch ? mark(r.stretch.from, 'H', 'hwy') + mark(r.stretch.to, 'H', 'hwy') : mark(r.hwy, 'H', 'hwy')) +
+    return '<svg class="map" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Route sketch">' +
+      '<path d="' + d + '" class="line-shadow"/><path d="' + d + '" class="line"/>' +
+      (r.stretch && r.stretch.from ? mark(r.stretch.from, 'H', 'hwy') + mark(r.stretch.to, 'H', 'hwy') : mark(r.hwy, 'H', 'hwy')) +
       mark(r.lot, 'P', 'lot') + mark(r.origin, 'S', 'start') + '</svg>' +
-      '<p class="legend small muted"><b>S</b> start/finish · <b>P</b> parking lot' + (r.lot && r.lot.name ? ' (' + esc(r.lot.name) + ')' : '') + ' · <b>H</b> highway stretch' + (r.hwy && (r.hwy.ref || r.hwy.name) ? ' (' + esc(r.hwy.ref || r.hwy.name) + ')' : '') + '</p>';
+      '<p class="legend small muted"><b>S</b> start · <b>P</b> parking lot' + (r.lot && r.lot.name ? ' (' + esc(r.lot.name) + ')' : '') + ' · <b>H</b> highway' + (r.hwy && (r.hwy.ref || r.hwy.name) ? ' (' + esc(r.hwy.ref || r.hwy.name) + ')' : '') + '</p>';
   }
 
-  function reportTab() {
+  // ---------- Price ----------
+  function priceTab() {
+    var v = cur.vehicle, comps = cur.comps || [];
+    if (!comps.length) comps = cur.comps = [{}, {}, {}];
+    var m = market(), links = M.searchLinks(v);
+    var h = tip('think', 'Find <b>3 to 5 similar cars</b> for sale near you: same model, a year or two either way, similar mileage. Type in their prices and I\'ll work out what this one is worth.');
+    h += '<section class="card"><h2>Similar cars for sale</h2>' +
+      (links.length ? '<div class="chips">' + links.map(function (l) { return '<a class="chip" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label) + '</a>'; }).join('') + '</div>' : '<p class="muted">Add the year, make and model on the Home tab to get search links.</p>') +
+      '<div class="comps">' + comps.map(function (c, i) {
+        return '<div class="comp" data-comp="' + i + '"><span class="comp-n">' + (i + 1) + '</span>' +
+          '<label class="field"><span>Price</span><input inputmode="numeric" data-comp-f="price" value="' + esc(c.price || '') + '" placeholder="' + esc(settings.currency) + '"></label>' +
+          '<label class="field"><span>Mileage (' + odoUnit() + ')</span><input inputmode="numeric" data-comp-f="odo" value="' + esc(c.odo || '') + '"></label>' +
+          '<button class="icon-btn" data-act="del-comp" aria-label="Remove listing ' + (i + 1) + '">' + I('close') + '</button></div>';
+      }).join('') + '</div><button class="btn" data-act="add-comp">' + I('plus') + 'Add a listing</button></section>';
+    h += '<section class="card" id="market-card">' + marketCard(m) + '</section>';
+    return h;
+  }
+  function marketCard(m) {
     var v = cur.vehicle;
-    var res = S.compute(allItems(), cur.state, v.asking);
-    var tone = res.verdict.tone;
-    var h = '<section class="card report"><div class="score-wrap"><div class="ring ' + tone + '" style="--p:' + res.score + '"><span>' + res.score + '</span></div>' +
-      '<div><h2>' + esc(title(cur)) + '</h2><p class="verdict ' + tone + '">' + esc(res.verdict.label) + '</p>' +
-      '<p class="muted small">' + res.checked + ' of ' + res.total + ' checks done (' + Math.round(res.coverage * 100) + '%)' + (v.odo ? ' · ' + Number(v.odo).toLocaleString() + (settings.units === 'mi' ? ' mi' : ' km') : '') + '</p></div></div>';
-    if (res.coverage < 0.6) h += '<p class="hint warn">Less than 60% of the checks are done, so this score is provisional.</p>';
-    if (res.unchecked.length) h += '<p class="hint warn">Not yet checked from the VIN watch-list: ' + res.unchecked.map(function (i) { return esc(i.text); }).join('; ') + '.</p>';
-    h += '</section>';
-
-    h += '<section class="card"><h2>Findings</h2>';
-    if (!res.findings.length) h += '<p class="muted">No issues flagged yet.</p>';
-    else {
-      h += '<table class="findings"><thead><tr><th>Issue</th><th>Severity</th><th class="num">Est. repair</th></tr></thead><tbody>' +
-        res.findings.map(function (f) {
-          return '<tr><td>' + esc(f.issue.label) + (f.note ? '<div class="small muted">' + esc(f.note) + '</div>' : '') + '</td><td>' + sevChip(f.issue.sev) + '</td><td class="num">' + range(f.cost) + '</td></tr>';
-        }).join('') + '</tbody><tfoot><tr><td colspan="2">Total repair estimate</td><td class="num"><b>' + range(res.repair) + '</b></td></tr></tfoot></table>';
+    if (!m) return '<h2>What it\'s worth</h2><p class="muted">Enter at least two prices to see the market price.</p>';
+    var h = '<h2>What it\'s worth</h2>';
+    if (!paid()) {
+      return h + '<div class="big-num">' + money(Math.round(M.median((cur.comps || []).filter(function (c) { return +c.price > 0; }).map(function (c) { return +c.price; })))) + '<small>middle price of your ' + m.n + ' listings</small></div>' +
+        '<div class="locked-panel"><p><b>Fair price for this car\'s mileage</b>, whether the asking price is too high, and how that feeds your offer.</p>' + lockBtn('Unlock the fair price') + '</div>';
     }
-    h += '</section>';
-
-    h += '<section class="card"><h2>Offer</h2>' + field('asking2', 'Asking price (' + esc(settings.currency) + ')', v.asking, 'inputmode="numeric"');
-    var o = res.offer;
-    if (!o) h += '<p class="muted">Enter the asking price to get an offer range.</p>';
-    else if (o.none) h += '<p class="muted">No cost-backed flaws found, so any discount comes from comparing similar listings, not from this inspection.</p>';
-    else {
-      h += '<div class="ladder">' +
-        '<div><span>Open at</span><b>' + money(o.opening) + '</b><small>asking minus the high estimate</small></div>' +
-        '<div><span>Aim for</span><b>' + money(o.target) + '</b><small>minus the midpoint</small></div>' +
-        '<div><span>Walk away above</span><b>' + money(o.walkaway) + '</b><small>minus the low estimate</small></div></div>';
-      if (res.dealbreakers) h += '<p class="hint bad">A deal-breaker was found. A discount may not cover the risk: walk away, or pay for an independent pre-purchase inspection first.</p>';
-    }
-    var text = S.script(res, { year: v.year, make: v.make, model: v.model }, settings.currency);
-    h += '<h3>Offer script</h3><textarea id="script" rows="9" readonly>' + esc(text) + '</textarea>' +
-      '<div class="row-btns"><button class="btn primary" data-act="copy">Copy</button>' + (navigator.share ? '<button class="btn" data-act="share">Share</button>' : '') +
-      '<button class="btn" data-act="print">Print / PDF</button></div>' +
-      '<p class="small muted">Repair figures are rough independent-shop ranges for negotiating, not quotes. Prices vary by region. For anything flagged major, get a mechanic\'s pre-purchase inspection.</p></section>';
+    var vd = M.verdict(v.asking, m);
+    h += '<div class="big-num">' + money(m.lo) + '–' + money(m.hi) + '<small>fair price' + (m.method === 'mileage' ? ' for ' + Number(v.odo).toLocaleString() + ' ' + odoUnit() : ' (median of ' + m.n + ' listings)') + '</small></div>';
+    if (v.asking) {
+      var lo = Math.min(m.lo, v.asking) * 0.92, hi = Math.max(m.hi, v.asking) * 1.08;
+      var pos = function (x) { return ((x - lo) / (hi - lo) * 100).toFixed(1) + '%'; };
+      h += '<div class="pricebar"><div class="band" style="left:' + pos(m.lo) + ';width:calc(' + pos(m.hi) + ' - ' + pos(m.lo) + ')"></div><div class="pin ' + vd.key + '" style="left:' + pos(v.asking) + '"><span>Asking ' + money(v.asking) + '</span></div></div>' +
+        '<p class="verdict-line ' + vd.key + '">' + esc(vd.label) + (vd.key !== 'fair' ? ': ' + money(Math.abs(vd.diff)) + ' (' + Math.round(Math.abs(vd.pct) * 100) + '%) ' + (vd.diff > 0 ? 'over' : 'under') + ' the middle' : '') + '.</p>';
+    } else h += '<p class="muted">Add the asking price on the Home tab to compare.</p>';
+    if (m.per10k) h += '<p class="small muted">In your listings, every 10,000 ' + odoUnit() + ' knocks about ' + money(m.per10k) + ' off the price.</p>';
     return h;
   }
 
-  // ---------- photo thumbs ----------
+  // ---------- Report ----------
+  function reportTab() {
+    var v = cur.vehicle, m = market();
+    var res = S.compute(allItems(), cur.state, v.asking, paid() ? m : null);
+    var tone = res.verdict.tone;
+    var mood = !res.checked ? 'think' : tone === 'good' ? 'party' : tone === 'bad' ? 'worry' : 'happy';
+    var h = '<section class="card report-hero ' + tone + '"><div class="score-wrap"><div class="ring ' + tone + '" style="--p:' + res.score + '"><span>' + (res.checked ? res.score : '–') + '</span></div>' +
+      '<div><p class="eyebrow">' + esc(title(cur)) + '</p><p class="verdict ' + tone + '">' + (res.checked ? esc(res.verdict.label) : 'Nothing checked yet') + '</p>' +
+      '<p class="muted small">' + res.checked + ' of ' + res.total + ' checks done</p></div>' + U.buddy(mood, 64) + '</div>';
+    if (res.checked && res.coverage < 0.6) h += '<p class="note-line warn">Less than 60% of the checks are done, so this score may change.</p>';
+    if (res.unchecked.length) h += '<p class="note-line warn">Still to check (known issues): ' + res.unchecked.map(function (i) { return esc(i.text); }).join('; ') + '.</p>';
+    h += '</section>';
+
+    h += '<section class="card"><h2>What we found</h2>';
+    if (!res.findings.length) h += '<p class="muted">No problems flagged yet.</p>';
+    else {
+      h += '<ul class="findings">' + res.findings.map(function (f) {
+        return '<li><div>' + sevChip(f.issue.sev) + '<b>' + esc(f.issue.label) + '</b>' + (f.note ? '<small>' + esc(f.note) + '</small>' : '') + '</div><span class="cost">' + (paid() ? range(f.cost) : '<span class="blur">$000–$000</span>') + '</span></li>';
+      }).join('') + '</ul><div class="total"><span>Repairs, roughly</span><b>' + (paid() ? range(res.repair) : '<span class="blur">$0,000–$0,000</span>') + '</b></div>';
+    }
+    h += '</section>';
+
+    h += '<section class="card offer"><h2>Your offer</h2>';
+    if (!paid()) {
+      h += '<div class="locked-panel"><div class="ladder ghost"><div><span>Open at</span><b>$00,000</b></div><div><span>Aim for</span><b>$00,000</b></div><div><span>Walk away</span><b>$00,000</b></div></div>' +
+        '<p>Get the <b>exact numbers to offer</b>, a word-for-word <b>script</b> to say or text the seller, and a report to share.</p>' + lockBtn('Unlock my offer') + '</div>';
+    } else {
+      var o = res.offer;
+      if (!o) h += '<p class="muted">Add the asking price on the Home tab to get your offer.</p>';
+      else if (o.none) h += '<p class="muted">No costly problems found, so the price is down to the market. Check the Price tab.</p>';
+      else {
+        h += (o.from === 'market' ? '<p class="small muted">Starting from the market price (' + money(o.base) + '), which is lower than the asking price.</p>' : '') +
+          '<div class="ladder">' + (o.opening != null ? '<div class="open"><span>Open at</span><b>' + money(o.opening) + '</b></div>' : '') +
+          (o.target != null ? '<div><span>Aim for</span><b>' + money(o.target) + '</b></div><div><span>Walk away above</span><b>' + money(o.walkaway) + '</b></div>' : '') + '</div>';
+        if (res.dealbreakers) h += '<p class="note-line bad">A deal-breaker was found. A discount may not cover the risk: walk away, or get a mechanic\'s inspection first.</p>';
+      }
+      var text = S.script(res, { year: v.year, make: v.make, model: v.model }, settings.currency);
+      h += '<h3>What to say</h3><textarea id="script" rows="9" readonly>' + esc(text) + '</textarea>' +
+        '<div class="row-btns"><button class="btn primary" data-act="copy">Copy</button>' + (navigator.share ? '<button class="btn" data-act="share">Share</button>' : '') +
+        '<button class="btn" data-act="print">Save PDF</button></div>';
+    }
+    h += '</section>';
+    h += partnerCard(res);
+    h += '<p class="small muted center">Repair figures are rough independent-shop ranges for negotiating, not quotes. For anything major, get a mechanic\'s pre-purchase inspection.</p>';
+    return h;
+  }
+  function partnerCard(res) {
+    var p = CFG.partners || {}, items = [];
+    if (p.history && p.history.url) items.push('<a class="btn" href="' + esc(p.history.url) + '" target="_blank" rel="noopener sponsored">' + esc(p.history.label) + '</a>');
+    if (p.inspection && p.inspection.url && (res.dealbreakers || res.score < 85)) items.push('<a class="btn" href="' + esc(p.inspection.url) + '" target="_blank" rel="noopener sponsored">' + esc(p.inspection.label) + '</a>');
+    if (!items.length) return '';
+    return '<section class="card"><h2>Before you hand over money</h2><div class="row-btns">' + items.join('') + '</div><p class="small muted">Partner links: we may earn a commission, at no extra cost to you.</p></section>';
+  }
+
+  // ---------- paywall ----------
+  function openPaywall() {
+    var pr = CFG.prices || PASS.CONFIG.prices, demo = PASS.demo();
+    var el = $('#sheet');
+    el.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="pw-title"><button class="icon-btn close" data-act="close-sheet" aria-label="Close">' + I('close') + '</button>' +
+      '<div class="pw-head">' + U.buddy('party', 84) + '<h2 id="pw-title">Know exactly what to pay</h2><p class="muted">It's easy to overpay or miss a costly problem. A pass shows you the numbers.</p></div>' +
+      '<ul class="perks">' + ['Repair cost for every problem you flag', 'All known issues for this model, with costs', 'Fair price for this car\'s mileage', 'Your offer numbers and a word-for-word script', 'Shareable PDF report'].map(function (t) { return '<li>' + I('check') + t + '</li>'; }).join('') + '</ul>' +
+      '<div class="plans">' +
+      plan('hunt', 'Car Hunt Pass', pr.hunt, 'Every car you check for 30 days', true) +
+      plan('car', 'Deal Pass', pr.car, 'Just this car, forever', false) + '</div>' +
+      '<p class="small muted center">One-time payment. <b>No subscription, nothing renews.</b><br>For comparison: a history report is $30–50, a mobile inspection about $220.</p>' +
+      '<p class="small center"><button class="link" data-act="pro-info">Flipping cars or inspecting for clients? Pro is ' + esc(pr.pro) + '</button></p>' +
+      (demo ? '<p class="small center demo-note">Demo mode: payments aren\'t connected yet, so choosing a pass unlocks it for testing.</p>' : '') + '</div>';
+    el.hidden = false;
+    document.body.classList.add('no-scroll');
+    var f = el.querySelector('.plan'); if (f) f.focus();
+  }
+  function plan(kind, name, price, sub, best) {
+    return '<button class="plan' + (best ? ' best' : '') + '" data-act="buy" data-kind="' + kind + '">' + (best ? '<span class="ribbon">Most popular</span>' : '') +
+      '<b>' + name + '</b><span class="price">' + esc(price) + '</span><small>' + sub + '</small></button>';
+  }
+  function closeSheet() { $('#sheet').hidden = true; document.body.classList.remove('no-scroll'); }
+  function buy(kind) {
+    var url = PASS.checkoutUrl(kind, cur.id);
+    if (url) { location.href = url; return; }
+    PASS.demoUnlock(kind, cur.id);
+    closeSheet(); render(); toast('Unlocked (demo)');
+  }
+
+  // ---------- photos ----------
   var urlCache = {};
   function loadThumbs() {
     document.querySelectorAll('img[data-photo]').forEach(function (img) {
@@ -320,13 +434,28 @@
       ST.getPhoto(id).then(function (b) { if (b) { urlCache[id] = URL.createObjectURL(b); img.src = urlCache[id]; } }).catch(function () {});
     });
   }
+  function addPhoto(input) {
+    var file = input.files && input.files[0];
+    if (!file) return;
+    var owner = input.closest('.photos').dataset.owner;
+    ST.resize(file).then(ST.putPhoto).then(function (pid) {
+      (cur.photos[owner] = cur.photos[owner] || []).push(pid);
+      persist(); refreshPhotos(owner);
+    }).catch(function (e) { toast(e.message || 'Couldn\'t save the photo.'); });
+  }
+  function delPhoto(pid, owner) {
+    cur.photos[owner] = (cur.photos[owner] || []).filter(function (x) { return x !== pid; });
+    persist(); ST.delPhoto(pid).catch(function () {}); refreshPhotos(owner);
+  }
+  function refreshPhotos(owner) {
+    var el = document.querySelector('.photos[data-owner="' + CSS.escape(owner) + '"]');
+    if (el) { el.outerHTML = photoStrip(owner); loadThumbs(); }
+  }
 
   // ---------- events ----------
   function rerow(id) {
-    var el = document.getElementById('row-' + id);
-    var it = itemById(id);
+    var el = document.getElementById('row-' + id), it = itemById(id);
     if (el && it) { el.outerHTML = row(it); loadThumbs(); }
-    // refresh the section/leg progress counters
     document.querySelectorAll('details.sec, details.leg').forEach(function (d) {
       var items = Array.prototype.map.call(d.querySelectorAll('.item'), function (n) { return itemById(n.dataset.item); }).filter(Boolean);
       var p = d.querySelector('summary .prog');
@@ -335,6 +464,7 @@
   }
 
   document.addEventListener('click', function (e) {
+    if (e.target.id === 'sheet') { closeSheet(); return; }
     var b = e.target.closest('[data-act]');
     if (b && b.tagName !== 'INPUT') {
       var act = b.dataset.act, itemEl = b.closest('[data-item]'), id = itemEl && itemEl.dataset.item;
@@ -343,31 +473,45 @@
         s.status = s.status === b.dataset.v ? '' : b.dataset.v;
         if (s.status === 'issue' && !s.issue) s.issue = itemById(id).issues[0].id;
         persist(); rerow(id);
+        if (s.status === 'ok' && navigator.vibrate) navigator.vibrate(8);
       } else if (act === 'how') { openHow[id] = !openHow[id]; rerow(id); }
       else if (act === 'reset-cost') { delete cur.state[id].cost; persist(); rerow(id); }
-      else if (act === 'del-photo') { delPhoto(b.dataset.photoId, b.closest('.photos').dataset.owner); }
+      else if (act === 'del-photo') delPhoto(b.dataset.photoId, b.closest('.photos').dataset.owner);
       else if (act === 'decode') decode();
       else if (act === 'plan') planFromAddress();
       else if (act === 'gps') planFromGps();
       else if (act === 'say') say(+b.dataset.leg);
-      else if (act === 'next-leg') { cur.leg = +b.dataset.leg + 1; persist(); render(); var n = document.querySelector('details.leg.current'); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' }); if (settings.voice) say(cur.leg); }
-      else if (act === 'tab') { tab = b.dataset.tab; render(); window.scrollTo(0, 0); }
+      else if (act === 'next-leg') {
+        cur.leg = +b.dataset.leg + 1; persist(); render();
+        var n = document.querySelector('details.leg.current'); if (n) n.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (settings.voice) say(cur.leg);
+      }
+      else if (act === 'tab') go(b.dataset.tab);
+      else if (act === 'paywall') openPaywall();
+      else if (act === 'close-sheet') closeSheet();
+      else if (act === 'buy') buy(b.dataset.kind);
+      else if (act === 'pro-info') { if (PASS.checkoutUrl('pro', cur.id)) buy('pro'); else toast('Pro is coming soon: unlimited cars and branded reports for your customers.'); }
+      else if (act === 'add-comp') { (cur.comps = cur.comps || []).push({}); persist(); render(); var ins = document.querySelectorAll('.comp input'); if (ins.length) ins[ins.length - 2].focus(); }
+      else if (act === 'del-comp') { cur.comps.splice(+b.closest('[data-comp]').dataset.comp, 1); persist(); render(); }
       else if (act === 'copy') copy();
       else if (act === 'share') navigator.share({ title: 'Offer: ' + title(cur), text: $('#script').value }).catch(function () {});
       else if (act === 'print') window.print();
-      else if (act === 'new') { cur = ST.blank(); list.unshift(cur); decodeMsg = ''; planErr = planMsg = ''; persist(); tab = 'car'; render(); }
+      else if (act === 'new') { cur = ST.blank(); list.unshift(cur); decodeMsg = planErr = planMsg = ''; persist(); go('home'); }
       else if (act === 'delete') removeCurrent();
+      else if (act === 'clear-demo') { PASS.clearDemo(); render(); }
       return;
     }
     var tb = e.target.closest('.tabbar button');
-    if (tb) { tab = tb.dataset.tab; render(); window.scrollTo(0, 0); }
+    if (tb) go(tb.dataset.tab);
   });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
 
-  // Remember which sections are open; opening a loop leg makes it the current leg.
   document.addEventListener('toggle', function (e) {
     var d = e.target;
-    if (d.dataset && d.dataset.sec) openSec[d.dataset.sec] = d.open;
-    if (d.dataset && d.dataset.leg && d.open && +d.dataset.leg !== cur.leg) {
+    if (!d.dataset) return;
+    if (d.dataset.sec) openSec[d.dataset.sec] = d.open;
+    if (d.dataset.more) showDetails = d.open;
+    if (d.dataset.leg && d.open && +d.dataset.leg !== cur.leg) {
       cur.leg = +d.dataset.leg; persist();
       document.querySelectorAll('details.leg').forEach(function (x) { x.classList.toggle('current', x === d); });
     }
@@ -378,18 +522,17 @@
     if (act === 'pick') { cur.state[id].issue = el.value; delete cur.state[id].cost; persist(); rerow(id); return; }
     if (act === 'photo') { addPhoto(el); return; }
     if (el.id === 'pick') { cur = list.filter(function (a) { return a.id === el.value; })[0]; decodeMsg = planErr = planMsg = ''; persist(); render(); return; }
+    if (el.dataset.compF) { $('#market-card').innerHTML = marketCard(market()); return; }
     var f = el.dataset.field;
     if (!f) return;
     if (f === 's-units') { settings.units = el.value; ST.saveSettings(settings); render(); return; }
     if (f === 's-voice') { settings.voice = el.value === 'on'; ST.saveSettings(settings); return; }
-    if (f === 's-currency') { settings.currency = el.value.trim() || '$'; ST.saveSettings(settings); return; }
+    if (f === 's-currency') { settings.currency = el.value.trim() || '$'; ST.saveSettings(settings); render(); return; }
     if (f === 'trans') cur.vehicle.transKnown = true;
     if (f === 'fuel' && el.value === 'ev') cur.vehicle.transKnown = true;
-    if (f === 'asking2') f = 'asking';
     setField(f, el.value);
     persist();
-    // Fields that change which checks apply, or the gotcha sheet, need a redraw.
-    if (/^(year|make|model|trim|disp|trans|fuel|drive|asking)$/.test(f)) render();
+    if (/^(year|make|model|trim|disp|trans|fuel|drive|asking|odo)$/.test(f)) render();
   });
   document.addEventListener('input', function (e) {
     var el = e.target, act = el.dataset.act, itemEl = el.closest('[data-item]'), id = itemEl && itemEl.dataset.item;
@@ -402,6 +545,12 @@
       if (c[0] > c[1]) c[1] = c[0];
       s.cost = c; persist();
     } else if (el.id === 'addr') { cur.addr = el.value; persist(); }
+    else if (el.dataset.compF) {
+      var i = +el.closest('[data-comp]').dataset.comp;
+      cur.comps[i][el.dataset.compF] = parseInt(el.value.replace(/[^\d]/g, ''), 10) || null;
+      persist();
+      $('#market-card').innerHTML = marketCard(market());
+    }
   });
 
   function setField(f, val) {
@@ -415,52 +564,46 @@
   }
 
   function decode() {
-    var raw = $('#f-vin').value;
-    var loc = V.decodeLocal(raw);
+    var loc = V.decodeLocal($('#f-vin').value);
     cur.vehicle.vin = loc.vin;
     if (!loc.valid) { decodeMsg = '<span class="badtxt">' + esc(loc.errors.join(' ')) + '</span>'; persist(); render(); return; }
     if (loc.year) cur.vehicle.year = loc.year;
     if (loc.make) cur.vehicle.make = loc.make;
-    decodeMsg = 'Decoding with NHTSA…' + (loc.errors.length ? ' <span class="badtxt">' + esc(loc.errors.join(' ')) + '</span>' : '');
+    var warn = loc.errors.length ? ' <span class="badtxt">' + esc(loc.errors.join(' ')) + '</span>' : '';
+    decodeMsg = 'Looking it up…' + warn;
     persist(); render();
     V.decodeOnline(loc.vin).then(function (d) {
       var v = cur.vehicle;
       ['year', 'make', 'model', 'trim', 'disp', 'drive', 'fuel'].forEach(function (k) { if (d[k]) v[k] = d[k]; });
       if (d.fuel === 'ev') v.transKnown = true;
       if (d.trans) { v.trans = d.trans; v.transKnown = true; }
-      var got = [d.model && 'model', d.disp && 'engine', d.trans && 'transmission', d.drive && 'drive'].filter(Boolean);
-      decodeMsg = 'Decoded by NHTSA vPIC' + (got.length ? ': ' + got.join(', ') + '.' : '.') +
-        (d.trans ? '' : ' The transmission wasn\'t in the VIN data: pick it below.') +
-        (loc.errors.length ? ' <span class="badtxt">' + esc(loc.errors.join(' ')) + '</span>' : '');
+      decodeMsg = 'Found it' + (d.model ? ': ' + esc([v.year, V.titleCase(v.make), v.model, v.trim].filter(Boolean).join(' ')) : '') + '.' +
+        (d.trans || d.fuel === 'ev' ? '' : ' Please confirm the transmission below.') + warn;
       persist(); render();
     }).catch(function () {
-      decodeMsg = 'Offline decode: year and make filled' + (loc.make ? '' : ' (make not recognised)') + '. Enter the model, engine and transmission yourself.' +
-        (loc.errors.length ? ' <span class="badtxt">' + esc(loc.errors.join(' ')) + '</span>' : '');
+      decodeMsg = 'Offline: year and make filled in' + (loc.make ? '' : ' (make not recognised)') + '. Add the model yourself.' + warn;
       render();
     });
   }
 
   // ---------- route planning ----------
   function slimPlan(p) {
-    // Keep at most ~300 path points in storage.
     var path = p.eval.path, step = Math.max(1, Math.ceil(path.length / 300));
     var slim = path.filter(function (x, i) { return i % step === 0 || i === path.length - 1; }).map(function (x) { return [+x[0].toFixed(5), +x[1].toFixed(5)]; });
     return { origin: p.origin, lot: p.lot, hwy: p.hwy, stretch: p.eval.stretch, km: p.eval.km, fastKm: p.eval.fastKm, legs: p.eval.legs,
       totalMin: p.totalMin, warnings: p.warnings, tries: p.tries, gmaps: p.gmaps, osm: p.osm, path: slim, at: Date.now() };
   }
   function runPlan(originP) {
-    planning = true; planErr = ''; planMsg = 'Locating…'; render();
+    planning = true; planErr = ''; planMsg = 'Finding where you are…'; render();
     originP.then(function (o) {
-      return R.plan(o, { storage: localStorage, onProgress: function (m) { planMsg = m; var h = document.querySelector('.hint[role=status]'); if (h) h.textContent = m; } });
+      return R.plan(o, { storage: localStorage, onProgress: function (m) { planMsg = m; var h = document.querySelector('.note-line[role=status]'); if (h) h.textContent = m; } });
     }).then(function (p) {
       cur.route = slimPlan(p); cur.leg = 0; planMsg = ''; planning = false; persist(); render();
-    }).catch(function (e) {
-      planning = false; planMsg = ''; planErr = e.message || String(e); render();
-    });
+    }).catch(function (e) { planning = false; planMsg = ''; planErr = e.message || String(e); render(); });
   }
   function planFromAddress() {
     var q = ($('#addr').value || '').trim();
-    if (!q) { planErr = 'Enter the seller\'s address, or use your location.'; render(); return; }
+    if (!q) { planErr = 'Type the address where the car is, or tap "I\'m at the car".'; render(); return; }
     cur.addr = q; persist();
     runPlan(R.geocode(q, fetch.bind(window)));
   }
@@ -474,7 +617,6 @@
       }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
     }));
   }
-
   function say(i) {
     var l = CL.LEGS[i];
     if (!l || !window.speechSynthesis) return;
@@ -483,36 +625,13 @@
     speechSynthesis.speak(new SpeechSynthesisUtterance(text.replace(/km\/h/g, 'kilometres an hour').replace(/mph/g, 'miles an hour')));
   }
 
-  // ---------- photos ----------
-  function addPhoto(input) {
-    var file = input.files && input.files[0];
-    if (!file) return;
-    var owner = input.closest('.photos').dataset.owner;
-    ST.resize(file).then(ST.putPhoto).then(function (pid) {
-      (cur.photos[owner] = cur.photos[owner] || []).push(pid);
-      persist();
-      refreshPhotos(owner);
-    }).catch(function (e) { toast(e.message || 'Couldn\'t save the photo.'); });
-  }
-  function delPhoto(pid, owner) {
-    cur.photos[owner] = (cur.photos[owner] || []).filter(function (x) { return x !== pid; });
-    persist();
-    ST.delPhoto(pid).catch(function () {});
-    refreshPhotos(owner);
-  }
-  function refreshPhotos(owner) {
-    var el = document.querySelector('.photos[data-owner="' + CSS.escape(owner) + '"]');
-    if (el) { el.outerHTML = photoStrip(owner); loadThumbs(); }
-  }
-
   function removeCurrent() {
     if (!confirm('Delete "' + title(cur) + '" and its photos?')) return;
     Object.keys(cur.photos).forEach(function (k) { cur.photos[k].forEach(function (p) { ST.delPhoto(p).catch(function () {}); }); });
     list = list.filter(function (a) { return a !== cur; });
     if (!list.length) list.push(ST.blank());
-    cur = list[0]; tab = 'car'; persist(); render();
+    cur = list[0]; persist(); go('home');
   }
-
   function copy() {
     var t = $('#script');
     (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(function () { toast('Copied'); }, function () { t.select(); document.execCommand('copy'); toast('Copied'); });
@@ -520,18 +639,18 @@
   var toastTimer;
   function toast(msg) {
     var el = $('#toast'); el.textContent = msg; el.hidden = false;
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 2500);
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 2600);
   }
 
-  // ---------- install + offline ----------
+  // ---------- install, offline, purchases ----------
   var deferred = null;
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; $('#install').hidden = false; });
   $('#install').addEventListener('click', function () { if (deferred) { deferred.prompt(); deferred = null; $('#install').hidden = true; } });
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
-  }
+  $('#pass-chip').addEventListener('click', function () { if (!paid()) openPaywall(); else toast('Your pass is active for this car.'); });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () {});
 
+  PASS.claimFromUrl().then(function (p) { if (p) { render(); toast('Thanks! Your pass is active.'); } }, function (e) { toast(e.message); });
   persist();
   render();
-  window.__ab = { get cur() { return cur; }, render: render }; // for tests and debugging
+  window.__ab = { get cur() { return cur; }, render: render };
 })();

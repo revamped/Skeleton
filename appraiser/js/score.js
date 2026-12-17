@@ -10,7 +10,7 @@
    * state: { [itemId]: { status: 'ok' | 'issue' | 'na', issue: issueId, cost: [lo, hi]?, note } }
    *   An item may carry a user-edited cost that replaces the default range.
    */
-  function compute(items, state, askingPrice) {
+  function compute(items, state, askingPrice, market) {
     var findings = [], checked = 0, total = 0, deduct = 0, lo = 0, hi = 0, dealbreakers = 0;
     var unchecked = [];
     items.forEach(function (it) {
@@ -39,26 +39,29 @@
     return {
       score: scoreVal, verdict: verdict, findings: findings, checked: checked, total: total,
       coverage: total ? checked / total : 0, repair: [lo, hi], dealbreakers: dealbreakers, unchecked: unchecked,
-      offer: offer(askingPrice, lo, hi)
+      offer: offer(askingPrice, lo, hi, market)
     };
   }
 
   function round(n, step) { return Math.max(0, Math.round(n / step) * step); }
 
   /*
-   * Opening offer = asking minus the high repair estimate; target = minus the midpoint; walk-away = minus the
-   * low estimate (anything above that pays the seller for the car's faults).
+   * The starting point is the asking price, or the market price from comparable listings when that is lower
+   * (an overpriced car shouldn't anchor the negotiation). Opening offer = base minus the high repair estimate;
+   * target = minus the midpoint; walk-away = minus the low estimate (above that you pay for the car's faults).
    */
-  function offer(asking, lo, hi) {
+  function offer(asking, lo, hi, market) {
     asking = +asking || 0;
     if (!asking) return null;
-    var step = asking >= 10000 ? 100 : 50;
-    if (!hi) return { asking: asking, opening: null, target: null, walkaway: null, none: true };
+    var base = asking, from = 'asking';
+    if (market && market.fair && market.fair < asking) { base = market.fair; from = 'market'; }
+    var step = base >= 10000 ? 100 : 50;
+    if (!hi) return { asking: asking, base: base, from: from, opening: from === 'market' ? round(base, step) : null, target: null, walkaway: null, none: from !== 'market' };
     return {
-      asking: asking,
-      opening: round(asking - hi, step),
-      target: round(asking - (lo + hi) / 2, step),
-      walkaway: round(asking - lo, step)
+      asking: asking, base: base, from: from,
+      opening: round(base - hi, step),
+      target: round(base - (lo + hi) / 2, step),
+      walkaway: round(base - lo, step)
     };
   }
 
@@ -77,7 +80,8 @@
     var lines = [];
     if (!r.findings.length) {
       lines.push('Thanks for letting me look over ' + car + '. It checked out well on my inspection and test drive.');
-      if (r.offer && r.offer.asking) lines.push('I\'d like to offer ' + money(round(r.offer.asking * 0.95, r.offer.asking >= 10000 ? 100 : 50), sym) + ', based on comparable listings.');
+      if (r.offer && r.offer.from === 'market') lines.push('Similar cars are listed for around ' + money(r.offer.base, sym) + ', so I can offer ' + money(r.offer.opening, sym) + '.');
+      else if (r.offer && r.offer.asking) lines.push('I\'d like to offer ' + money(round(r.offer.asking * 0.95, r.offer.asking >= 10000 ? 100 : 50), sym) + '.');
       return lines.join('\n\n');
     }
     lines.push('Thanks for letting me look over ' + car + '. I went through it carefully and found some things that will cost money to put right:');
@@ -87,6 +91,7 @@
     }).join('\n'));
     if (r.findings.length > 8) lines.push('…plus ' + (r.findings.length - 8) + ' smaller items.');
     if (r.repair[1]) lines.push('All together that\'s roughly ' + range(r.repair, sym) + ' in repairs.');
+    if (r.offer && r.offer.from === 'market') lines.push('Comparable cars are listed for around ' + money(r.offer.base, sym) + ', which is below your asking price.');
     if (r.offer && r.offer.opening != null) {
       lines.push('With that in mind, I can offer ' + money(r.offer.opening, sym) + ' today.');
     }

@@ -3,6 +3,7 @@ var assert = require('assert');
 var path = require('path');
 var js = function (p) { return require(path.join(__dirname, '..', 'js', p)); };
 var vin = js('vin.js'), route = js('route.js'), score = js('score.js');
+var market = js('market.js');
 var gotchas = js('data/gotchas.js'), cl = js('data/checklists.js');
 
 var n = 0;
@@ -216,6 +217,27 @@ t('score, verdict and offer ladder', function () {
   var r2 = score.compute(items, { c: { status: 'issue', issue: 'z' } }, 12000);
   assert.strictEqual(r2.verdict.key, 'walk');
   assert.ok(/offer \$6,000/.test(score.script(r2, { year: 2015, make: 'NISSAN', model: 'Rogue' })));
+});
+
+// ---- Market ----
+t('market: median with few comps, mileage fit with several', function () {
+  assert.strictEqual(market.estimate([{ price: 10000 }], 50000), null);
+  var m1 = market.estimate([{ price: 10000 }, { price: 12000 }, { price: 11000 }], null);
+  assert.strictEqual(m1.method, 'median'); assert.strictEqual(m1.fair, 11000);
+  var comps = [{ price: 14000, odo: 60000 }, { price: 12000, odo: 100000 }, { price: 10000, odo: 140000 }, { price: 13100, odo: 80000 }];
+  var m2 = market.estimate(comps, 120000);
+  assert.strictEqual(m2.method, 'mileage');
+  assert.ok(Math.abs(m2.fair - 11000) < 200, m2.fair);
+  assert.ok(m2.per10k > 400 && m2.per10k < 600, m2.per10k);
+  assert.strictEqual(market.verdict(13500, m2).key, 'high');
+  assert.strictEqual(market.verdict(11000, m2).key, 'fair');
+});
+t('offer starts from the market price when the car is overpriced', function () {
+  var o = score.offer(15000, 1000, 2000, { fair: 13000 });
+  assert.strictEqual(o.from, 'market');
+  assert.deepStrictEqual([o.opening, o.target, o.walkaway], [11000, 11500, 12000]);
+  var o2 = score.offer(12000, 1000, 2000, { fair: 13000 });
+  assert.strictEqual(o2.from, 'asking');
 });
 
 asyncTests.reduce(function (p, x) {
