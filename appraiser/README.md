@@ -12,7 +12,13 @@ The app has five tabs. Buddy, the mascot, gives a tip in plain language at each 
    - Offline, it checks the VIN's format and check digit and reads the year and make.
    - Online, NHTSA's free vPIC service fills in the model, engine, drive and fuel. It rarely includes the transmission, so you're asked to confirm it.
    - **Known issues for this car** lists traps for that model and year (34 rules in `js/data/gotchas.js`). **Your plan** shows your progress through the four steps.
-   - **Before you go** (step 0 in **Your plan**, free) opens the seller-questions and Scam Shield screen:
+   - **Before you go** (step 0 in **Your plan**, free) opens the import, seller-questions and Scam Shield screen:
+     - **Import the ad** (also reachable from Home: "Have the ad? Import it"). Three ways in:
+       - **Link:** paste it and tap **Get details**. With the listing reader set up (`listingProxy` in `js/config.js`, see below), the app reads the ad's schema.org car data, Open Graph tags and page text. Without it, or when a site blocks the reader, it still reads the link itself (Kijiji, Craigslist and others put "2015-nissan-rogue-sv-awd" in the address). Facebook Marketplace needs a login, so the app suggests screenshots.
+       - **Screenshots:** pick up to 6. The text is read on the phone with Tesseract.js, downloaded the first time (about 6 MB from jsDelivr; set `ocr` in `config.js` to self-host). Dark-mode screenshots are inverted before reading.
+       - **Share:** with the app installed on Android, **Share → Appraiser Buddy** from a browser or a marketplace app sends the link, text or screenshots straight in (`share_target` in the manifest, handled by `sw.js`).
+
+       You then see what was found (year, make, model, trim, price, odometer, VIN, transmission, fuel, drive, engine) and tick what to use. Empty fields are ticked; values from the VIN lookup aren't, because a mismatch is a warning sign in itself. A VIN from the ad runs the VIN lookup. The ad's text and photo also go to the Scam Shield.
      - **Ask the seller first**: questions picked for this car (transmission fluid, timing belt by mileage, AWD, rust by age, battery for EVs and hybrids, and one per known issue). Untick the ones you don't need, then copy, share or text the message. A note under each question says what a worrying answer sounds like; it's for you only and isn't sent. After sending, you can write their answers down, and they appear in the report.
      - **Scam Shield**: paste the ad or the seller's messages. Checking happens on the phone, and it flags:
        - classic scam phrases (shipping, "deployed overseas", gift cards, wires, crypto, fake escrow, deposits, verification codes)
@@ -63,6 +69,14 @@ There are two passes, both one-time with nothing to renew:
 
 **Pro** ($12.99 a month) is planned for flippers and inspectors. Prices are set in `js/config.js`.
 
+### Turning on the listing reader
+
+Browsers can't read other sites' pages, so links go through a small worker, `server/listing-worker.js`:
+1. Deploy it to Cloudflare Workers (the free plan is enough) with `APP_ORIGIN` set to the app's origin, for example `https://revamped.github.io`. You can also set `HOSTS` to the list of allowed sites.
+2. Put its address in `js/config.js` as `listingProxy`, for example `'https://listing.<you>.workers.dev/listing'`.
+
+It returns only the page head, the JSON-LD blocks and the start of the text, and stores nothing. Big sites sometimes block automated requests. When that happens, the app falls back to the link and screenshots, so check your main sites after deploying.
+
 ### Turning on real payments
 
 There are no accounts: a purchase gives a signed token, and the app checks it. While `js/config.js` has no checkout links, the paywall runs in **demo mode**: choosing a pass unlocks it locally for testing, and nothing is charged.
@@ -107,6 +121,8 @@ There are no accounts: a purchase gives a signed token, and the app checks it. W
 | `js/store.js` | localStorage for appraisals and settings; IndexedDB for photos |
 | `js/market.js` | Fair price from comparable listings (mileage fit or median), price verdict, search links |
 | `js/pass.js`, `js/config.js` | Passes: checking the signed token, checkout links, demo mode; shop settings |
+| `js/listing.js`, `js/ocr.js` | Listing import: page, link and text parsers, and what to fill in; the screenshot reader |
+| `server/listing-worker.js` | Listing reader that fetches an ad for the app |
 | `js/shield.js` | Seller questions, message builder, listing parser, scam phrases, risk assessment, official lookups |
 | `js/ui.js` | Buddy mascot, icons, progress rings |
 | `js/obd.js`, `js/data/dtc.js` | OBD2 over Web Bluetooth: ELM327 session, response parsers, scan, analysis, simulator; trouble-code meanings |
@@ -121,11 +137,11 @@ There are no accounts: a purchase gives a signed token, and the app checks it. W
 
 - The public Nominatim, Overpass and OSRM servers are free but rate-limited, with fair-use policies. They suit field testing, not a launch. For production, move anchor lookups to a backend with a geohash tile cache, and use a self-hosted or paid router.
 - Repair figures are rough independent-shop ranges for negotiating, not quotes. Gotcha rules summarise widely reported problems; check warranty extensions and recalls by VIN.
+- Listing import was tested against sample pages, a generated screenshot and simulated shares, not yet against live marketplace pages. Sites change their markup and some block automated readers; the link and screenshot fallbacks cover that.
 - While Google Maps is navigating, the browser app is in the background, so it can't speak prompts on its own. Tap **Read aloud** when stopped, or have a passenger use it.
 
 ## Next steps (v2)
 
-- Paste a listing URL or screenshot to fill the car details and asking price (today you paste the ad text).
 - Hands-free audio cues triggered by each leg, and one-tap voice memos to flag an issue.
 - Passive phone telemetry from the accelerometer and GPS in the cupholder: highway vibration, and pull under hard braking.
 - An AI pass over the walkaround photos (panel-gap, rust and tire-wear detection) that feeds the same scorecard.

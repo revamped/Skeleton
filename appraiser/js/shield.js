@@ -61,11 +61,13 @@
   function num(s) { return parseInt(String(s).replace(/[^\d]/g, ''), 10); }
   function parseListing(text) {
     var t = String(text || ''), out = { price: null, year: null, mileage: null, mileageUnit: null, vins: [], phones: [], emails: [] };
-    var p = t.match(/(?:\$|CA\$|C\$|US\$)\s?(\d{1,3}(?:[,\s]\d{3})+|\d{3,6})(?!\s*(?:k\s*)?(?:km|kms|kilomet|mi\b|miles))/i);
-    if (p) out.price = num(p[1]);
+    var p = t.match(/(?:\$|CA\$|C\$|US\$)\s?(\d{1,3}(?:,\d{3})+|\d{1,3}(?: \d{3})+(?![,\d])|\d{3,6})(?!\s*(?:k\s*)?(?:km|kms|kilomet|mi\b|miles))/i);
+    var suf = t.match(/(\d{1,3}(?:,\d{3})+|\d{1,3}(?: \d{3})+|\d{3,6})\s?\$(?!\d)/); // "18 500 $" (French Canadian)
+    if (suf && (!p || suf.index < p.index)) out.price = num(suf[1]);
+    else if (p) out.price = num(p[1]);
     var y = t.match(/\b(19[89]\d|20[0-4]\d)\b/);
     if (y) out.year = +y[1];
-    var m = t.match(/(\d{1,3}(?:[,\s]\d{3})+|\d{2,6}(?:\.\d)?\s?k?)\s?(km|kms|kilometres|kilometers|mi|miles)\b/i);
+    var m = t.match(/(\d{1,3}(?:,\d{3})+|\d{1,3}(?: \d{3})+|\d{2,6}(?:\.\d)?\s?k?)\s?(km|kms|kilometres|kilometers|mi|miles)\b/i);
     if (m) {
       var raw = m[1].trim(), n = /k$/i.test(raw) ? parseFloat(raw) * 1000 : num(raw);
       out.mileage = Math.round(n); out.mileageUnit = /^k/i.test(m[2]) ? 'km' : 'mi';

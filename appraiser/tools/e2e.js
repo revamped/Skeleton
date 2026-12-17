@@ -1,6 +1,8 @@
 /*
  * End-to-end check in headless Chromium with the outside services mocked (NHTSA vPIC, Nominatim, Overpass, OSRM).
  * Run from the repository root: node appraiser/tools/e2e.js [screenshot-dir]
+ * The screenshot-reading test needs Tesseract.js locally: set OCR_LIB to a node_modules folder that has
+ * tesseract.js, tesseract.js-core and @tesseract.js-data/eng (npm i tesseract.js@6.0.1 @tesseract.js-data/eng). Without it, that part is skipped.
  */
 var path = require('path');
 var http = require('http');
@@ -11,12 +13,14 @@ var { webcrypto } = require('crypto');
 
 var ROOT = path.join(__dirname, '..');
 var SHOTS = process.argv[2];
-var TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+var OCR_LIB = process.env.OCR_LIB;
+var TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.wasm': 'application/wasm', '.json': 'application/json' };
 
 function serve() {
   return new Promise(function (res) {
     var s = http.createServer(function (req, rsp) {
-      var p = path.join(ROOT, decodeURIComponent(req.url.split('?')[0]));
+      var u = decodeURIComponent(req.url.split('?')[0]);
+      var p = OCR_LIB && u.indexOf('/ocr-lib/') === 0 ? path.join(OCR_LIB, u.slice(9)) : path.join(ROOT, u);
       if (p.endsWith('/')) p += 'index.html';
       fs.readFile(p, function (err, data) {
         if (err) { rsp.writeHead(404); rsp.end(); return; }
@@ -266,6 +270,93 @@ function osrm() {
   assert.ok(/Hunt Pass/.test(await p2.textContent('#pass-chip')));
   assert.ok(!/unlock=/.test(p2.url()), 'token removed from the address bar');
   await ctx2.close();
+
+  // ---- Import the ad: link (through the listing reader), screenshots (read on the phone), Android share ----
+  var cfg3 = { prices: { car: '$7.99', hunt: '$14.99', pro: '$12.99/mo' }, checkout: { car: '', hunt: '', pro: '' }, publicKeyJwk: null, partners: {},
+    listingProxy: 'https://reader.test/listing',
+    ocr: { script: base + 'ocr-lib/tesseract.js/dist/tesseract.min.js', workerPath: base + 'ocr-lib/tesseract.js/dist/worker.min.js', corePath: base + 'ocr-lib/tesseract.js-core', langPath: base + 'ocr-lib/@tesseract.js-data/eng/4.0.0_best_int' } };
+  var ctx3 = await browser.newContext({ viewport: { width: 400, height: 860 }, serviceWorkers: 'block' });
+  await ctx3.route(/js\/config\.js/, function (r) { r.fulfill({ contentType: 'text/javascript', body: 'window.AB_CONFIG=' + JSON.stringify(cfg3) + ';' }); });
+  var asked = [];
+  await ctx3.route(/reader\.test/, function (r) {
+    asked.push(new URL(r.request().url()).searchParams.get('url'));
+    r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ url: asked[asked.length - 1], status: 200, html: fs.readFileSync(path.join(__dirname, 'fixtures', 'listing-jsonld.html'), 'utf8') }) });
+  });
+  await ctx3.route(/vpic\.nhtsa\.dot\.gov/, function (r) {
+    r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ Results: [{ ModelYear: '2016', Make: 'HONDA', Model: 'Civic', Trim: 'EX', DisplacementL: '2.0', TransmissionStyle: 'Continuously Variable Transmission (CVT)', DriveType: 'FWD/Front-Wheel Drive', FuelTypePrimary: 'Gasoline', ErrorCode: '0' }] }) });
+  });
+  var p3 = await ctx3.newPage();
+  p3.on('pageerror', function (e) { errors.push(e.message); });
+  await p3.goto(base);
+  await p3.click('[data-act=go-import]');
+  await p3.fill('#ad-url', 'https://www.kijiji.ca/v-cars-trucks/city-of-toronto/2016-honda-civic-ex/1712345678');
+  await p3.click('[data-act=import-link]');
+  await p3.waitForSelector('.imp-list');
+  assert.deepStrictEqual(asked, ['https://www.kijiji.ca/v-cars-trucks/city-of-toronto/2016-honda-civic-ex/1712345678']);
+  var il = await p3.textContent('.imp-list');
+  ['Civic', '$13,900', '98,500 km', 'CVT', '2HGFC2F59GH123456'].forEach(function (x) { assert.ok(il.indexOf(x) >= 0, x + ' in ' + il); });
+  assert.ok(/From Kijiji/.test(await p3.textContent('#import-card')));
+  if (SHOTS) await p3.screenshot({ path: path.join(SHOTS, '9-import-link.png'), fullPage: true });
+  await p3.click('[data-act=import-apply]');
+  await p3.waitForSelector('text=Found it: 2016 Honda Civic');
+  var car = await p3.evaluate(function () { return window.__ab.cur; });
+  assert.deepStrictEqual([car.vehicle.asking, car.vehicle.odo, car.vehicle.trans, car.vehicle.vin], [13900, 98500, 'cvt', '2HGFC2F59GH123456']);
+  assert.ok(/One owner/.test(car.prep.listing), 'ad text goes to the Scam Shield');
+  assert.strictEqual(car.prep.photo, 'https://www.kijiji.ca/photos/civic-1.jpg');
+  await p3.click('.journey [data-tab=prep]');
+  assert.ok(/open the ad/.test(await p3.textContent('#import-card')));
+
+  if (OCR_LIB) {
+    // A dark-mode phone screenshot of an ad (made up here), read by the real Tesseract in the browser.
+    var shotPage = await ctx3.newPage();
+    await shotPage.setViewportSize({ width: 390, height: 700 });
+    await shotPage.setContent('<body style="margin:0;background:#18191a;color:#e4e6eb;font:17px Arial,sans-serif;padding:24px">' +
+      '<div style="height:220px;background:#333;border-radius:8px;margin-bottom:18px"></div>' +
+      '<div style="font-size:24px;font-weight:bold">2014 Mazda 3 GS Sport</div><div style="font-size:22px;margin:8px 0 16px">$6,500</div>' +
+      '<div>Listed 2 days ago in Ottawa, ON</div><h3 style="margin-top:22px">About this vehicle</h3>' +
+      '<div style="line-height:2">Driven 142,000 km<br>Manual transmission<br>Exterior colour: Red<br>Fuel type: Gasoline</div></body>');
+    var shot = await shotPage.screenshot();
+    if (SHOTS) fs.writeFileSync(path.join(SHOTS, 'fake-ad-screenshot.png'), shot);
+    await shotPage.close();
+    await p3.click('.tabbar [data-tab=home]');
+    await p3.click('.settings summary');
+    await p3.click('[data-act=new]');
+    await p3.click('[data-act=go-import]');
+    await p3.setInputFiles('[data-act=import-shots]', { name: 'ad.png', mimeType: 'image/png', buffer: shot });
+    await p3.waitForSelector('#imp-msg');
+    await p3.waitForSelector('.imp-list', { timeout: 120000 });
+    var ol = await p3.textContent('.imp-list');
+    ['2014', 'Mazda', 'GS Sport', '$6,500', '142,000 km', 'Manual'].forEach(function (x) { assert.ok(ol.indexOf(x) >= 0, x + ' in ' + ol); });
+    if (SHOTS) await p3.screenshot({ path: path.join(SHOTS, '10-import-shots.png'), fullPage: true });
+    await p3.click('[data-act=import-apply]');
+    await p3.click('.tabbar [data-tab=home]');
+    assert.ok(/2014 Mazda 3/.test(await p3.textContent('#pick')));
+  } else console.log('(screenshot reading skipped: set OCR_LIB to test it)');
+  await ctx3.close();
+
+  // "Share to Appraiser Buddy" from another app goes through the service worker.
+  var ctx4 = await browser.newContext({ viewport: { width: 400, height: 860 } });
+  var p4 = await ctx4.newPage();
+  p4.on('pageerror', function (e) { errors.push(e.message); });
+  await p4.goto(base);
+  await p4.evaluate(function () { return navigator.serviceWorker.ready; });
+  await p4.reload();
+  await p4.waitForFunction(function () { return !!navigator.serviceWorker.controller; });
+  var landed = await p4.evaluate(function () {
+    var fd = new FormData();
+    fd.append('title', '2012 Toyota Corolla CE');
+    fd.append('text', '2012 Toyota Corolla CE · $5,200 · 160,000 km');
+    fd.append('url', 'https://www.facebook.com/marketplace/item/123456789/');
+    return fetch('share', { method: 'POST', body: fd }).then(function (r) { return caches.has('ab-share').then(function (h) { return h || JSON.stringify([r.status, r.redirected, r.url, !!navigator.serviceWorker.controller]); }); });
+  });
+  assert.strictEqual(landed, true, 'service worker kept the shared ad: ' + landed);
+  await p4.goto(base + '?share=1#prep');
+  await p4.waitForSelector('.imp-list');
+  var sl = await p4.textContent('#import-card');
+  ['Corolla', '$5,200', '160,000 km', 'logged in'].forEach(function (x) { assert.ok(sl.indexOf(x) >= 0, x + ' in ' + sl); });
+  assert.ok(!/share=1/.test(p4.url()), 'share flag removed');
+  assert.strictEqual(await p4.evaluate(function () { return caches.has('ab-share'); }), false, 'shared data cleaned up');
+  await ctx4.close();
 
   assert.deepStrictEqual(errors, []);
   console.log('e2e ok; calls:', calls.join(','));

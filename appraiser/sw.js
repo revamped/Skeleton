@@ -3,9 +3,9 @@
  * background. Map, routing and VIN requests always go to the network (they need live data).
  * Bump CACHE when the file list changes.
  */
-var CACHE = 'appraiser-v4';
+var CACHE = 'appraiser-v5';
 var APP = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/config.js', 'js/data/checklists.js', 'js/data/gotchas.js', 'js/data/dtc.js', 'js/obd.js', 'js/shield.js', 'js/vin.js', 'js/route.js', 'js/score.js', 'js/store.js', 'js/market.js', 'js/pass.js', 'js/ui.js', 'js/app.js',
+  'js/config.js', 'js/data/checklists.js', 'js/data/gotchas.js', 'js/data/dtc.js', 'js/obd.js', 'js/shield.js', 'js/listing.js', 'js/ocr.js', 'js/vin.js', 'js/route.js', 'js/score.js', 'js/store.js', 'js/market.js', 'js/pass.js', 'js/ui.js', 'js/app.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png'];
 
 self.addEventListener('install', function (e) {
@@ -18,6 +18,8 @@ self.addEventListener('activate', function (e) {
 });
 self.addEventListener('fetch', function (e) {
   var req = e.request;
+  // "Share to Appraiser Buddy" from another app (Android, installed app): keep what was shared, then open the import.
+  if (req.method === 'POST' && /\/share\/?$/.test(new URL(req.url).pathname)) { e.respondWith(takeShare(req)); return; }
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   var key = req.mode === 'navigate' ? 'index.html' : req;
   e.respondWith(caches.open(CACHE).then(function (c) {
@@ -31,3 +33,16 @@ self.addEventListener('fetch', function (e) {
     });
   }));
 });
+
+function takeShare(req) {
+  var to = new URL('./?share=1#prep', self.registration.scope).href;
+  return req.formData().then(function (fd) {
+    return caches.open('ab-share').then(function (c) {
+      var files = fd.getAll('shots').filter(function (f) { return f && f.size; }).slice(0, 6);
+      var meta = { title: fd.get('title') || '', text: fd.get('text') || '', url: fd.get('url') || '', files: files.length, at: Date.now() };
+      return Promise.all([c.put('meta', new Response(JSON.stringify(meta)))].concat(files.map(function (f, i) {
+        return c.put('file-' + i, new Response(f, { headers: { 'Content-Type': f.type || 'image/png' } }));
+      })));
+    });
+  }).then(function () { return Response.redirect(to, 303); }, function () { return Response.redirect(to, 303); });
+}

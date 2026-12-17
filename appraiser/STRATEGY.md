@@ -62,7 +62,10 @@ Status: **Built** = in the app now (`appraiser/`). **Next** = before or right af
    - in-person checks: seller's ID matches the ownership, VIN matches the papers, no deposit asked, lien and stolen checks done
 
    It also gives reverse-image links (Google Lens and TinEye) for the ad photo, official lookups (CPIC, Ontario UVIP, NICB VINCheck, NMVTIS) and safe-meeting and payment tips. The risk level shows on Home and in the report.
-   - *Next:* fill in the car from a listing link or screenshot.
+9b. **Import the ad from a link, screenshots or the Android share menu (free).** It fills in the car, the price and the odometer, and feeds the Scam Shield.
+   - **Link:** read through our listing reader (schema.org data, Open Graph tags, page text), falling back to the words in the link.
+   - **Screenshots:** read on the phone. This is the only way in for Facebook Marketplace, where most private sales happen.
+   - **Share sheet:** a shortcut that makes the app the place people send every ad they're considering.
 10. **Questions to send the seller before you go (free).** Tailored to the car: drivetrain, mileage (timing belt, major repairs), AWD, age (rust), EV battery, and one question per known issue (13 rules have their own wording). Each question comes with a private "what a worrying answer sounds like" note. You can copy, share or text the message, which ends with an optional "Sent with Appraiser Buddy" line. Their answers are saved into the report.
 
 ### Next (to launch)
@@ -178,7 +181,7 @@ The stores don't publish exact search numbers and don't use hashtags. Ranking co
 - **App stores:** impressions → installs, keyword rankings
 
 ## 10. Order of work
-1. **Done:** the inspection, the loop, known issues, price check, report and offer, Buddy design, passes (demo mode), computer check, scam shield and seller questions.
+1. **Done:** the inspection, the loop, known issues, price check, report and offer, Buddy design, passes (demo mode), computer check, scam shield and seller questions, listing import (link, screenshots, share).
 2. **Next:**
    - connect Stripe and deploy the claim worker
    - test the computer check on real adapters and cars (Vgate, Veepeak, Vlinker; CAN and older protocols)

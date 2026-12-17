@@ -6,7 +6,8 @@ var vin = js('vin.js'), route = js('route.js'), score = js('score.js');
 var market = js('market.js');
 var obd = js('obd.js'), dtc = js('data/dtc.js');
 var gotchas = js('data/gotchas.js'), cl = js('data/checklists.js');
-var shield = js('shield.js');
+var shield = js('shield.js'), listing = js('listing.js');
+var fx = function (f) { return require('fs').readFileSync(path.join(__dirname, 'fixtures', f), 'utf8'); };
 
 var n = 0;
 function t(name, fn) { fn(); n++; console.log('ok', name); }
@@ -345,6 +346,56 @@ t('shield assess: curbsider signs and failed checks', function () {
   assert.deepStrictEqual(r2.flags.map(function (f) { return f.id; }), ['check-owner']);
   var odo = shield.assess({ text: 'Only 60,000 km', vehicle: { odo: 95000 } });
   assert.ok(odo.flags.some(function (f) { return f.id === 'odo'; }));
+});
+
+// ---- listing import ----
+t('listing fromText: typical ad titles and details', function () {
+  var a = listing.fromText('2015 Nissan Rogue SV AWD · $12,500 · Toronto, ON\nDriven 120,000 km\nAutomatic transmission\nFuel type: Gasoline');
+  assert.deepStrictEqual([a.year, a.make, a.model, a.trim, a.price, a.mileage, a.mileageUnit, a.trans, a.fuel, a.drive], [2015, 'NISSAN', 'Rogue', 'SV AWD', 12500, 120000, 'km', 'auto', 'gas', 'awd']);
+  var b = listing.fromText('FOR SALE 2012 chevy silverado 1500 LT 4x4 5.3L, 210k km, asking 9500 obo');
+  assert.deepStrictEqual([b.make, b.model, b.trim, b.drive, b.disp, b.mileage, b.price], ['CHEVROLET', 'Silverado 1500', 'LT 4x4', '4wd', 5.3, 210000, 9500]);
+  var c = listing.fromText('Selling my 2019 Tesla Model 3 Long Range, 64,000 miles, $27,900. Electric seats');
+  assert.deepStrictEqual([c.model, c.mileageUnit, c.fuel, c.price], ['Model 3', 'mi', 'ev', 27900]);
+  var d = listing.fromText('2014 VW Jetta TDI 6-speed manual 180,000km $7,800');
+  assert.deepStrictEqual([d.make, d.trim, d.trans, d.fuel], ['VOLKSWAGEN', 'TDI', 'manual', 'diesel']);
+  var e = listing.fromText('Prix 18 500 $ 2018 Mazda CX-5 GS 85 000 km');
+  assert.deepStrictEqual([e.price, e.year, e.model, e.trim, e.mileage], [18500, 2018, 'CX-5', 'GS', 85000]);
+  var f = listing.fromText('2016 Range Rover Sport HSE $29,000 140,000 km');
+  assert.deepStrictEqual([f.make, f.model, f.price, f.mileage], ['LAND ROVER', 'Range Rover', 29000, 140000]);
+  assert.strictEqual(listing.fromText('2017 Honda CR-V EX-L, manual seats, CVT').trans, 'cvt', 'manual seats is not a manual gearbox');
+});
+t('listing site and fromUrl: reads the link', function () {
+  assert.strictEqual(listing.site('https://www.facebook.com/marketplace/item/1/').fetchable, false);
+  assert.strictEqual(listing.site('https://www.kijiji.ca/v-cars/x/1').name, 'Kijiji');
+  assert.strictEqual(listing.site('not a link'), null);
+  var k = listing.fromUrl('https://www.kijiji.ca/v-cars-trucks/city-of-toronto/2015-nissan-rogue-sv-awd/1712345678');
+  assert.deepStrictEqual([k.year, k.make, k.model, k.trim, k.drive], [2015, 'NISSAN', 'Rogue', 'SV AWD', 'awd']);
+  var at = listing.fromUrl('https://www.autotrader.ca/a/nissan/rogue/toronto/ontario/5_12345678_on20080930112543/');
+  assert.deepStrictEqual([at.make, at.model, at.trim, at.year], ['NISSAN', 'Rogue', undefined, undefined], 'no trim guessed from city names');
+  assert.deepStrictEqual(listing.fromUrl('https://www.facebook.com/marketplace/item/123456789/'), {});
+  assert.strictEqual(listing.firstUrl('2014 Mazda 3 https://example.com/ad/1). nice'), 'https://example.com/ad/1');
+});
+t('listing parseHtml: schema.org car data wins over page text', function () {
+  var f = listing.parseHtml(fx('listing-jsonld.html'), 'https://classifieds.example.com/ad/42');
+  assert.deepStrictEqual([f.year, f.make, f.model, f.trim, f.price, f.mileage, f.mileageUnit, f.vin, f.trans, f.fuel, f.drive, f.disp],
+    [2016, 'HONDA', 'Civic', 'EX', 13900, 98500, 'km', '2HGFC2F59GH123456', 'cvt', 'gas', 'fwd', 2]);
+  assert.strictEqual(f.image, 'https://classifieds.example.com/photos/civic-1.jpg', 'relative image made absolute');
+  assert.ok(!/Ford Focus/.test(f.text), 'scripts are not page text');
+  var o = listing.parseHtml(fx('listing-og.html'), 'https://classifieds.example.com/ad/43');
+  assert.deepStrictEqual([o.year, o.make, o.model, o.trim, o.price, o.mileage, o.trans, o.image], [2013, 'MAZDA', '3', 'GS Sport', 6500, 142000, 'manual', 'https://img.example.com/m3.jpg']);
+});
+t('listing changes: fills blanks, keeps what the VIN said', function () {
+  var found = { year: 2016, make: 'HONDA', model: 'Civic', trim: 'EX', price: 13900, mileage: 61200, mileageUnit: 'mi', trans: 'cvt', fuel: 'gas', drive: 'fwd' };
+  var blank = listing.changes({ trans: 'auto', fuel: 'gas', drive: 'fwd', transKnown: false }, found, 'km');
+  var by = {}; blank.forEach(function (c) { by[c.field] = c; });
+  assert.ok(!by.fuel && !by.drive, 'same values are not listed');
+  assert.strictEqual(by.odo.value, 98471, 'miles converted to km');
+  assert.ok(blank.every(function (c) { return c.pick; }));
+  assert.strictEqual(by.trans.current, 'Automatic');
+  var decoded = listing.changes({ vin: '2HGFC2F59GH123456', year: 2016, make: 'HONDA', model: 'Civic Sedan', trans: 'cvt', transKnown: true, fuel: 'gas', drive: 'fwd' }, found, 'km');
+  var m = decoded.filter(function (c) { return c.field === 'model'; })[0];
+  assert.ok(m && !m.pick && m.current === 'Civic Sedan', 'a decoded model is not overwritten by default');
+  assert.ok(decoded.filter(function (c) { return c.field === 'asking'; })[0].pick);
 });
 
 asyncTests.reduce(function (p, x) {

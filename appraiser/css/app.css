@@ -336,3 +336,16 @@ textarea.note { min-height: 0; }
 .answers dd { margin: .15rem 0 0; color: var(--muted); }
 .row-btns.center { justify-content: center; }
 a.btn { text-decoration: none; }
+
+/* ---------- Import the ad ---------- */
+.import .vin-row { margin-bottom: .5rem; }
+.btn.wide { width: 100%; justify-content: center; }
+.btn.disabled { opacity: .5; pointer-events: none; }
+.link.import-link { display: inline-flex; align-items: center; gap: .3rem; margin: .2rem 0 .5rem; font-weight: 700; }
+.link.import-link svg { width: 1rem; height: 1rem; }
+.imp-list { list-style: none; padding: 0; margin: .4rem 0; display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
+.imp-list b { overflow-wrap: anywhere; }
+.imp-list li { padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 12px; }
+.imp-list .check span { display: grid; gap: .05rem; }
+.imp-list small { color: var(--muted); font-weight: 600; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; }
+.imp-list em { font-style: normal; font-size: .8rem; color: var(--warn); font-weight: 600; }

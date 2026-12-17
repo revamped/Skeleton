@@ -6,6 +6,11 @@ window.AB_CONFIG = {
   prices: { car: '$7.99', hunt: '$14.99', pro: '$12.99/mo' },
   checkout: { car: '', hunt: '', pro: '' },
   publicKeyJwk: null,
+  // Listing reader (server/listing-worker.js), e.g. 'https://listing.example.workers.dev/listing'. Empty: links are
+  // read from the address only, and the app suggests screenshots.
+  listingProxy: '',
+  // Screenshot reader files. Empty values use the jsDelivr CDN (see js/ocr.js); set them to self-host.
+  ocr: {},
   // Partner links shown at the moments they help (history report, professional inspection). Leave empty to hide.
   partners: {
     history: { label: 'Get a vehicle history report', url: '' },

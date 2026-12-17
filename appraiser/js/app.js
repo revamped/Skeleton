@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var AB = window.AB, CL = AB.checklists, G = AB.gotchas, R = AB.route, S = AB.score, V = AB.vin, ST = AB.store;
-  var M = AB.market, PASS = AB.pass, U = AB.ui, OBD = AB.obd, SH = AB.shield, CFG = window.AB_CONFIG || PASS.CONFIG;
+  var M = AB.market, PASS = AB.pass, U = AB.ui, OBD = AB.obd, SH = AB.shield, L = AB.listing, CFG = window.AB_CONFIG || PASS.CONFIG;
   var scanning = false, scanMsg = '', scanFrac = 0, scanErr = '', adapterHelp = false;
   var simName = (location.search.match(/[?&]obdsim=(\w+)/) || [])[1]; // demo/test: ?obdsim=cleared|clean|mil
 
@@ -14,6 +14,7 @@
   var tab = TABS.concat('prep').indexOf(location.hash.slice(1)) >= 0 ? location.hash.slice(1) : 'home';
   var openSec = {}, openHow = {};
   var planning = false, planMsg = '', planErr = '', decodeMsg = '';
+  var imp = { busy: false, msg: '', frac: 0, err: '', found: null, meta: null, changes: [], picks: {} };
   var showDetails = false;
 
   var $ = function (s, el) { return (el || document).querySelector(s); };
@@ -164,6 +165,7 @@
     h += '<section class="card"><div class="card-head"><h2>' + (hasCar ? esc(title(cur)) : 'Which car are we looking at?') + '</h2></div>' +
       '<div class="vin-row">' + field('vin', 'VIN (on the dash or door frame)', v.vin, 'maxlength="17" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="17 characters"') +
       '<button class="btn primary" data-act="decode">Look up</button></div>' +
+      (cur.ad ? '' : '<button class="link import-link" data-act="go-import">' + I('arrow') + 'Have the ad? Import it from a link or screenshots</button>') +
       (decodeMsg ? '<p class="note-line">' + decodeMsg + '</p>' : '') +
       '<div class="grid">' + field('year', 'Year', v.year, 'inputmode="numeric" maxlength="4"') +
       field('make', 'Make', v.make && V.titleCase(v.make), 'list="makes" autocomplete="off"') +
@@ -276,6 +278,7 @@
   function prepTab() {
     var p = prep(), qs = sellerQuestions(), r = shieldResult(), v = cur.vehicle;
     var h = tip('happy', '<b>Before you go</b>, a 2-minute message to the seller saves wasted trips. Their answers (or silence) tell you a lot.');
+    h += importCard();
     h += '<section class="card ask" id="ask-card"><div class="card-head"><h2>' + I('spark') + 'Ask the seller first</h2><span class="tag">Free</span></div>' +
       '<p class="muted small">Picked for ' + esc(/^New car/.test(title(cur)) ? 'any used car' : title(cur)) + '. Untick what you don\'t need. The <span class="flag-ico">!</span> notes are just for you: what a worrying answer sounds like.</p><ul class="qs">';
     qs.forEach(function (x) {
@@ -328,6 +331,126 @@
     });
   }
   function markSent() { var p = prep(); if (!p.sent) { p.sent = Date.now(); persist(); setTimeout(render, 50); } }
+
+  // ---------- Import the ad (link, pasted text, screenshots, or shared from another app) ----------
+  function importCard() {
+    if (imp.car !== cur.id) { imp.found = null; imp.changes = []; imp.err = ''; }
+    var ad = cur.ad, h = '<section class="card import" id="import-card"><div class="card-head"><h2>' + I('camera') + 'Import the ad</h2><span class="tag">Free</span></div>';
+    if (!imp.found) {
+      h += '<p class="muted small">Paste the ad\'s link, or add screenshots of it. I\'ll fill in the car and check the ad for scam signs. Screenshots are read on your phone.</p>' +
+        '<div class="vin-row"><label class="field"><span>Ad link (or the ad text)</span><input id="ad-url" type="text" inputmode="url" autocomplete="off" placeholder="https://..." value=""></label>' +
+        '<button class="btn primary" data-act="import-link"' + (imp.busy ? ' disabled' : '') + '>Get details</button></div>' +
+        '<label class="btn wide' + (imp.busy ? ' disabled' : '') + '">' + I('camera') + 'Add screenshots of the ad<input type="file" accept="image/*" multiple data-act="import-shots" hidden' + (imp.busy ? ' disabled' : '') + '></label>';
+    }
+    if (imp.busy) h += '<p class="note-line" role="status" id="imp-msg">' + esc(imp.msg) + '</p><div class="progress"><span id="imp-bar" style="width:' + Math.round(imp.frac * 100) + '%"></span></div>';
+    if (imp.err) h += '<p class="note-line bad" role="alert">' + esc(imp.err) + '</p>';
+    if (imp.found) {
+      var m = imp.meta || {};
+      h += '<p class="small"><b>From ' + esc(m.source || 'the ad') + '</b>' + (m.title ? ': ' + esc(m.title) : '') + '</p>';
+      if (m.note) h += '<p class="note-line warn">' + esc(m.note) + '</p>';
+      if (!imp.changes.length) h += '<p class="muted">Nothing new in the ad: it matches what you already have.</p>';
+      else {
+        h += '<ul class="imp-list">' + imp.changes.map(function (c) {
+          return '<li><label class="check"><input type="checkbox" data-act="imp-pick" data-f="' + c.field + '"' + (imp.picks[c.field] ? ' checked' : '') + '><span><small>' + esc(c.label) + '</small><b>' + esc(c.show) + '</b>' +
+            (c.current ? '<em>now: ' + esc(c.current) + '</em>' : '') + '</span></label></li>';
+        }).join('') + '</ul>';
+        if (imp.changes.some(function (c) { return c.current && !c.pick; })) h += '<p class="small muted">Unticked lines differ from what the VIN or you entered. The ad may be wrong, and the Scam Shield below flags mismatches.</p>';
+      }
+      h += '<div class="row-btns">' + (imp.changes.length ? '<button class="btn primary" data-act="import-apply">Use these</button>' : '') + '<button class="btn" data-act="import-cancel">' + (imp.changes.length ? 'Not now' : 'OK') + '</button></div>';
+    } else if (ad && !imp.busy) {
+      h += '<p class="small muted">Imported from ' + esc(ad.source) + (ad.url ? ' · <a href="' + esc(ad.url) + '" target="_blank" rel="noopener">open the ad</a>' : '') + ' · ' + new Date(ad.at).toLocaleDateString() + '</p>';
+    }
+    return h + '</section>';
+  }
+  function fill(a, b) { var o = {}; Object.keys(b || {}).forEach(function (k) { o[k] = b[k]; }); Object.keys(a || {}).forEach(function (k) { if (a[k] != null) o[k] = a[k]; }); return o; }
+  function impStatus(msg, frac) {
+    imp.msg = msg; imp.frac = frac;
+    var el = $('#imp-msg'), bar = $('#imp-bar');
+    if (el) { el.textContent = msg; if (bar) bar.style.width = Math.round(frac * 100) + '%'; } else render();
+  }
+  function importLink(raw) {
+    var s = String(raw || '').trim();
+    if (!s) { toast('Paste the ad\'s link first.'); return; }
+    var url = L.isUrl(s) ? s : L.firstUrl(s), extra = url ? s.replace(url, '').trim() : s;
+    imp.err = '';
+    if (!url) { finishImport(L.fromText(s), { source: 'the text you pasted', text: s }); return; }
+    var info = L.site(url) || { name: 'the link', fetchable: false };
+    var base = fill(L.fromText(extra), L.fromUrl(url));
+    var proxy = CFG.listingProxy;
+    if (!info.fetchable || !proxy) {
+      finishImport(base, { url: url, source: info.name, text: extra, note: info.note || 'I could only read what the link itself says. Add screenshots of the ad for the price, mileage and the rest.' });
+      return;
+    }
+    imp.busy = true; impStatus('Opening the ad on ' + info.name + '…', 0.3);
+    fetch(proxy + (proxy.indexOf('?') >= 0 ? '&' : '?') + 'url=' + encodeURIComponent(url)).then(function (r) {
+      return r.json().then(function (j) { if (!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status)); return j; });
+    }).then(function (j) {
+      var f = L.parseHtml(j.html, j.url || url);
+      imp.busy = false;
+      finishImport(fill(fill(L.fromText(extra), f), base), { url: f.url || url, source: info.name, title: f.title, image: f.image, text: [extra, f.text].filter(Boolean).join('\n') });
+    }).catch(function (e) {
+      imp.busy = false;
+      finishImport(base, { url: url, source: info.name, text: extra, note: 'Couldn\'t open the ad (' + (e.message || 'no answer') + '). I read what the link says: add screenshots for the rest.' });
+    });
+  }
+  function importShots(files, shared) {
+    shared = shared || {};
+    imp.busy = true; imp.err = ''; impStatus('Getting the text reader ready…', 0.02);
+    AB.ocr.read(files, impStatus).then(function (text) {
+      imp.busy = false;
+      var all = [shared.title, shared.text, text].filter(Boolean).join('\n');
+      var f = fill(L.fromText(all), shared.url ? L.fromUrl(shared.url) : {});
+      if (!Object.keys(f).length) { imp.err = 'I couldn\'t find car details in those screenshots. Try ones that show the title, price and mileage.'; render(); return; }
+      finishImport(f, { url: shared.url || null, source: shared.url ? (L.site(shared.url) || {}).name : 'your screenshots', text: all });
+    }).catch(function (e) { imp.busy = false; imp.err = e.message || String(e); render(); });
+  }
+  function finishImport(found, meta) {
+    var p = prep();
+    imp.car = cur.id;
+    imp.found = found; imp.meta = meta; imp.changes = L.changes(cur.vehicle, found, settings.units); imp.picks = {};
+    imp.changes.forEach(function (c) { imp.picks[c.field] = c.pick; });
+    cur.ad = { url: meta.url || null, source: meta.source || 'the ad', title: meta.title || null, image: meta.image || null, at: Date.now() };
+    // Feed the Scam Shield: the ad's text (and its photo for the reverse-image search).
+    var txt = String(meta.text || meta.title || '').trim().slice(0, 6000);
+    if (txt && (p.listing || '').indexOf(txt.slice(0, 200)) < 0) p.listing = (p.listing ? p.listing + '\n\n' : '') + txt;
+    if (meta.image && !p.photo) p.photo = meta.image;
+    if (!found || !Object.keys(found).length) imp.err = 'I couldn\'t find car details there.';
+    persist(); render();
+  }
+  function applyImport() {
+    var v = cur.vehicle, newVin = null;
+    imp.changes.forEach(function (c) {
+      if (!imp.picks[c.field]) return;
+      if (c.field === 'vin') { if (V.clean(c.value) !== v.vin) newVin = V.clean(c.value); return; }
+      v[c.field] = c.value;
+      if (c.field === 'trans' || (c.field === 'fuel' && c.value === 'ev')) v.transKnown = true;
+    });
+    var n = imp.changes.filter(function (c) { return imp.picks[c.field]; }).length;
+    imp.found = null; imp.changes = []; persist();
+    toast(n ? 'Filled in ' + n + ' detail' + (n > 1 ? 's' : '') + ' from the ad' : 'Nothing changed');
+    go('home');
+    if (newVin) decode(newVin);
+  }
+  function takeShared() {
+    if (!/[?&]share=1/.test(location.search) || !window.caches) return;
+    history.replaceState(null, '', location.pathname + '#prep');
+    tab = 'prep';
+    caches.open('ab-share').then(function (c) {
+      return c.match('meta').then(function (r) { return r ? r.json() : null; }).then(function (meta) {
+        if (!meta) return;
+        var gets = [];
+        for (var i = 0; i < meta.files; i++) gets.push(c.match('file-' + i).then(function (r) { return r && r.blob(); }));
+        return Promise.all(gets).then(function (blobs) {
+          return caches.delete('ab-share').then(function () {
+            var files = blobs.filter(Boolean).map(function (b, i) { return new File([b], 'shared-' + i + '.png', { type: b.type || 'image/png' }); });
+            go('prep');
+            if (files.length) importShots(files, meta);
+            else importLink([meta.url, meta.title, meta.text].filter(Boolean).join(' '));
+          });
+        });
+      });
+    }).catch(function () {});
+  }
 
   // ---------- Inspect ----------
   function progress(items) {
@@ -696,12 +819,19 @@
         persist(); render();
       }
       else if (act === 'use-ad-vin') decode(b.dataset.vin);
+      else if (act === 'go-import') { go('prep'); var ai = $('#ad-url'); if (ai) ai.focus(); }
+      else if (act === 'import-link') importLink($('#ad-url').value);
+      else if (act === 'import-apply') applyImport();
+      else if (act === 'import-cancel') { imp.found = null; imp.changes = []; imp.err = ''; render(); }
       return;
     }
     var tb = e.target.closest('.tabbar button');
     if (tb) go(tb.dataset.tab);
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet();
+    if (e.key === 'Enter' && e.target.id === 'ad-url') importLink(e.target.value);
+  });
 
   document.addEventListener('toggle', function (e) {
     var d = e.target;
@@ -718,6 +848,8 @@
     var el = e.target, act = el.dataset.act, itemEl = el.closest('[data-item]'), id = itemEl && itemEl.dataset.item;
     if (act === 'pick') { cur.state[id].issue = el.value; delete cur.state[id].cost; persist(); rerow(id); return; }
     if (act === 'photo') { addPhoto(el); return; }
+    if (act === 'import-shots') { if (el.files && el.files.length) importShots(el.files); return; }
+    if (act === 'imp-pick') { imp.picks[el.dataset.f] = el.checked; return; }
     if (act === 'q-toggle') {
       var qid = el.closest('[data-q]').dataset.q, sk = prep().skip;
       if (el.checked) delete sk[qid]; else sk[qid] = true;
@@ -857,6 +989,7 @@
 
   PASS.claimFromUrl().then(function (p) { if (p) { render(); toast('Thanks! Your pass is active.'); } }, function (e) { toast(e.message); });
   persist();
+  takeShared();
   render();
   window.__ab = { get cur() { return cur; }, render: render };
 })();
