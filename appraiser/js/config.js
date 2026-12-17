@@ -9,6 +9,7 @@ window.AB_CONFIG = {
   // Partner links shown at the moments they help (history report, professional inspection). Leave empty to hide.
   partners: {
     history: { label: 'Get a vehicle history report', url: '' },
-    inspection: { label: 'Book a mobile mechanic inspection', url: '' }
+    inspection: { label: 'Book a mobile mechanic inspection', url: '' },
+    adapter: { label: 'Get a recommended Bluetooth LE OBD2 adapter', url: '' }
   }
 };

@@ -2,7 +2,9 @@
 (function () {
   'use strict';
   var AB = window.AB, CL = AB.checklists, G = AB.gotchas, R = AB.route, S = AB.score, V = AB.vin, ST = AB.store;
-  var M = AB.market, PASS = AB.pass, U = AB.ui, CFG = window.AB_CONFIG || PASS.CONFIG;
+  var M = AB.market, PASS = AB.pass, U = AB.ui, OBD = AB.obd, CFG = window.AB_CONFIG || PASS.CONFIG;
+  var scanning = false, scanMsg = '', scanFrac = 0, scanErr = '', adapterHelp = false;
+  var simName = (location.search.match(/[?&]obdsim=(\w+)/) || [])[1]; // demo/test: ?obdsim=cleared|clean|mil
 
   var list = ST.load();
   var settings = ST.settings();
@@ -49,7 +51,11 @@
   }
   function legItems(leg) { var t = tags(); return leg.items.filter(function (it) { return CL.applies(it, t); }); }
   function driveItems() { var out = []; CL.LEGS.forEach(function (l) { out = out.concat(legItems(l)); }); return out; }
-  function allItems() { return walkItems().concat(driveItems(), gotchaItems()); }
+  function scanFindings() { return cur.scan ? OBD.analyze(cur.scan, cur.vehicle.vin) : []; }
+  function scanItems() {
+    return scanFindings().map(function (f) { return { id: f.id, obd: true, text: f.title, how: f.detail, issues: [f.issue] }; });
+  }
+  function allItems() { return walkItems().concat(driveItems(), gotchaItems(), scanItems()); }
   function itemById(id) { return allItems().filter(function (i) { return i.id === id; })[0]; }
   function st(id) { return cur.state[id] || {}; }
   function done(items) { return items.filter(function (i) { return st(i.id).status; }).length; }
@@ -82,7 +88,9 @@
       }
       var iss = it.issues.filter(function (x) { return x.id === chosen; })[0] || it.issues[0];
       var c = s.cost || iss.cost;
-      if (paid()) {
+      if (!c[1] && !s.cost) {
+        // no repair cost attached (e.g. a warning sign rather than a part to fix)
+      } else if (paid()) {
         h += '<div class="cost-row"><span>Repair estimate</span>' + esc(settings.currency) +
           '<input type="number" inputmode="numeric" min="0" step="50" class="cost" data-act="cost" data-i="0" value="' + c[0] + '" aria-label="Low estimate">–' +
           '<input type="number" inputmode="numeric" min="0" step="50" class="cost" data-act="cost" data-i="1" value="' + c[1] + '" aria-label="High estimate">' +
@@ -142,7 +150,7 @@
   // ---------- Home ----------
   function homeTab() {
     var v = cur.vehicle, g = gotchaItems(), hasCar = v.make && v.year;
-    var w = walkItems().concat(g.filter(function (x) { return x.leg === 'walkaround'; }));
+    var w = walkItems().concat(g.filter(function (x) { return x.leg === 'walkaround'; }), scanItems());
     var d = driveItems().concat(g.filter(function (x) { return x.leg !== 'walkaround'; }));
     var comps = (cur.comps || []).filter(function (c) { return +c.price > 0; }).length;
     var res = S.compute(allItems(), cur.state, v.asking, market());
@@ -174,7 +182,7 @@
     if (hasCar) h += gotchaCard(g);
 
     h += '<section class="card"><h2>Your plan</h2><div class="journey">' +
-      step('inspect', '1', 'Look it over', '10 min walkaround with photos', done(w) / (w.length || 1), done(w) + '/' + w.length) +
+      step('inspect', '1', 'Look it over', '10 min walkaround, photos and a computer check', done(w) / (w.length || 1), done(w) + '/' + w.length) +
       step('drive', '2', 'Test-drive loop', 'A 15-min route that catches what sellers hide', done(d) / (d.length || 1), done(d) + '/' + d.length) +
       step('price', '3', 'Check the price', 'Compare with similar cars for sale', Math.min(comps, 3) / 3, comps + '/3') +
       step('report', '4', 'Make your offer', 'Score, repair costs and what to say', res.coverage, res.checked ? res.score + '' : '–') +
@@ -229,10 +237,82 @@
     var d = done(items), bad = items.filter(function (i) { return st(i.id).status === 'issue'; }).length;
     return '<span class="prog">' + (bad ? '<b class="badtxt">' + bad + ' problem' + (bad > 1 ? 's' : '') + '</b> · ' : '') + d + '/' + items.length + '</span>';
   }
+  // ---------- Computer check (OBD2) ----------
+  function scanCard() {
+    var sc = cur.scan, h = '<section class="card scan" id="scan-card"><div class="card-head"><h2>' + I('chip') + 'Computer check</h2>' + (sc ? '<span class="small muted">' + new Date(sc.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</span>' : '<span class="tag">New</span>') + '</div>';
+    if (scanning) {
+      return h + '<p class="note-line" role="status">' + esc(scanMsg) + '</p><div class="progress"><span style="width:' + Math.round(scanFrac * 100) + '%"></span></div></section>';
+    }
+    if (!sc) {
+      h += '<p>A small Bluetooth <b>OBD2 adapter</b> (about $20–30) plugs in under the dashboard and lets me read the car\'s computer, including <b>trouble codes a seller may have erased</b>.</p>' +
+        '<ol class="steps"><li>Plug the adapter into the port under the dashboard, near your knees.</li><li>Turn the key to <b>ON</b>, engine off (best before the drive, while the engine is cold).</li><li>Tap <b>Scan the car</b> and pick the adapter.</li></ol>';
+    } else {
+      var f = scanFindings(), by = {};
+      f.forEach(function (x) { by[x.id] = x; });
+      var codes = f.filter(function (x) { return /^obd-dtc-/.test(x.id); }).length;
+      var tiles = [
+        tile('Check-engine light', sc.mil == null ? '–' : sc.mil ? 'ON' : 'Off', sc.mil ? 'bad' : sc.mil === false ? 'good' : ''),
+        tile('Trouble codes', String(codes), codes ? 'bad' : 'good'),
+        tile('Codes last cleared', sc.distSinceClear != null ? sc.distSinceClear.toLocaleString() + ' km ago' : sc.warmups != null ? sc.warmups + ' warm-ups ago' : '–', by['obd-cleared'] ? (by['obd-cleared'].status === 'ok' ? 'good' : 'bad') : ''),
+        tile('Self-checks ready', sc.monitors && sc.monitors.length ? sc.monitors.filter(function (m) { return m.ready; }).length + '/' + sc.monitors.length : '–', by['obd-ready'] ? (by['obd-ready'].status === 'ok' ? 'good' : 'warn') : ''),
+        tile('VIN', !sc.vin ? 'n/a' : by['obd-vin'] ? (by['obd-vin'].status === 'ok' ? 'Matches' : 'MISMATCH') : 'Read', by['obd-vin'] ? (by['obd-vin'].status === 'ok' ? 'good' : 'bad') : ''),
+        tile(sc.running ? 'Charging' : 'Battery', sc.voltage != null ? sc.voltage + ' V' : '–', by['obd-volt'] ? (by['obd-volt'].status === 'ok' ? 'good' : 'warn') : '')
+      ];
+      var sneaky = ['obd-cleared', 'obd-erased', 'obd-vin', 'obd-cold'].filter(function (k) { return by[k] && by[k].status === 'issue'; });
+      if (sneaky.length) h += tip('worry', '<b>Heads up!</b> ' + (by['obd-erased'] && by['obd-erased'].status === 'issue' ? 'The trouble codes were wiped, but the computer still remembers the fault. ' : by['obd-cleared'] && by['obd-cleared'].status === 'issue' ? 'The codes were cleared very recently. Ask the seller why. ' : '') + (by['obd-vin'] && by['obd-vin'].status === 'issue' ? 'The VIN in the computer doesn\'t match. ' : '') + (by['obd-cold'] && by['obd-cold'].status === 'issue' ? 'The engine was already warm.' : ''));
+      h += '<div class="tiles">' + tiles.join('') + '</div>';
+      var items = scanItems().sort(function (a, b) { return (st(b.id).status === 'issue') - (st(a.id).status === 'issue'); });
+      h += '<div class="scan-items">' + items.map(row).join('') + '</div>';
+      h += '<p class="small muted">' + (sc.running ? 'Scanned with the engine running.' : 'Scanned with the engine off. Scan again after the drive with the engine running to check charging and fuel mixture.') + '</p>';
+    }
+    if (scanErr) h += '<p class="note-line bad" role="alert">' + esc(scanErr) + '</p>';
+    var can = OBD.supported() || simName;
+    h += '<div class="row-btns"><button class="btn primary" data-act="scan"' + (can ? '' : ' disabled') + '>' + I('chip') + (sc ? 'Scan again' : 'Scan the car') + '</button>' +
+      '<button class="btn" data-act="adapter-help">Which adapter?</button></div>';
+    if (!can) h += '<p class="note-line warn">This browser can\'t use Bluetooth. Open the app in <b>Chrome on an Android phone</b>. iPhones can\'t connect to these adapters from a web app yet.</p>';
+    if (adapterHelp) {
+      var ad = CFG.partners && CFG.partners.adapter;
+      h += '<div class="how"><p>Get an adapter that says <b>Bluetooth LE</b>, <b>BLE</b> or <b>Bluetooth 4.0</b> (for example Vgate iCar Pro BLE, Veepeak OBDCheck BLE or Vlinker MC+ BLE). Cheap "classic Bluetooth" adapters can\'t talk to a web app.</p>' +
+        '<p>The port is on every car from 1996 on (2001 petrol / 2004 diesel in Europe and Canada), usually under the dashboard on the driver\'s side. Ask the seller first; most say yes.</p>' +
+        (ad && ad.url ? '<p><a href="' + esc(ad.url) + '" target="_blank" rel="noopener sponsored">' + esc(ad.label) + '</a> <span class="small">(partner link)</span></p>' : '') + '</div>';
+    }
+    return h + '</section>';
+  }
+  function tile(label, value, tone) { return '<div class="tile ' + (tone || '') + '"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>'; }
+
+  function runScan() {
+    scanning = true; scanErr = ''; scanMsg = 'Pick your adapter in the list…'; scanFrac = 0; render();
+    var tp = simName && OBD.SCENARIOS[simName] ? Promise.resolve(OBD.simTransport(OBD.SCENARIOS[simName], 30)) : OBD.connectBle();
+    var transport;
+    tp.then(function (t) {
+      transport = t;
+      return OBD.scan(t, function (msg, frac) {
+        scanMsg = msg + '…'; scanFrac = frac;
+        var el = document.querySelector('#scan-card .note-line'), bar = document.querySelector('#scan-card .progress span');
+        if (el) el.textContent = scanMsg; if (bar) bar.style.width = Math.round(frac * 100) + '%';
+      });
+    }).then(function (sc) {
+      if (transport) transport.close();
+      cur.scan = sc;
+      // Findings set their own check states; the buyer can still change them afterwards.
+      Object.keys(cur.state).forEach(function (k) { if (/^obd-/.test(k)) delete cur.state[k]; });
+      OBD.analyze(sc, cur.vehicle.vin).forEach(function (f) { cur.state[f.id] = { status: f.status, issue: 'found' }; });
+      scanning = false;
+      if (sc.vin && !cur.vehicle.vin) { cur.vehicle.vin = sc.vin; persist(); decode(sc.vin); }
+      persist(); render();
+    }).catch(function (e) {
+      if (transport) transport.close();
+      scanning = false;
+      scanErr = e && e.name === 'NotFoundError' ? 'No adapter chosen. Make sure it\'s plugged in and the key is ON, then try again.' : (e && e.message) || String(e);
+      render();
+    });
+  }
+
   function inspectTab() {
     var t = tags();
     var gw = gotchaItems().filter(function (i) { return i.leg === 'walkaround'; });
     var h = tip('think', 'Go in <b>daylight</b>, take your time, and tap <b>?</b> on anything you\'re unsure about. Photos of problems back up your offer later.');
+    h += scanCard();
     if (gw.length) h += secCard('gw', 'Known issues to check', gw, null);
     CL.WALKAROUND.forEach(function (sec) { h += secCard(sec.id, sec.title, sec.items.filter(function (it) { return CL.applies(it, t); }), sec.photo); });
     return h;
@@ -478,6 +558,8 @@
       else if (act === 'reset-cost') { delete cur.state[id].cost; persist(); rerow(id); }
       else if (act === 'del-photo') delPhoto(b.dataset.photoId, b.closest('.photos').dataset.owner);
       else if (act === 'decode') decode();
+      else if (act === 'scan') runScan();
+      else if (act === 'adapter-help') { adapterHelp = !adapterHelp; render(); }
       else if (act === 'plan') planFromAddress();
       else if (act === 'gps') planFromGps();
       else if (act === 'say') say(+b.dataset.leg);
@@ -563,8 +645,8 @@
     else v[f] = val.trim ? val.trim() : val;
   }
 
-  function decode() {
-    var loc = V.decodeLocal($('#f-vin').value);
+  function decode(raw) {
+    var loc = V.decodeLocal(raw || $('#f-vin').value);
     cur.vehicle.vin = loc.vin;
     if (!loc.valid) { decodeMsg = '<span class="badtxt">' + esc(loc.errors.join(' ')) + '</span>'; persist(); render(); return; }
     if (loc.year) cur.vehicle.year = loc.year;

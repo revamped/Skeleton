@@ -4,6 +4,7 @@ var path = require('path');
 var js = function (p) { return require(path.join(__dirname, '..', 'js', p)); };
 var vin = js('vin.js'), route = js('route.js'), score = js('score.js');
 var market = js('market.js');
+var obd = js('obd.js'), dtc = js('data/dtc.js');
 var gotchas = js('data/gotchas.js'), cl = js('data/checklists.js');
 
 var n = 0;
@@ -158,6 +159,27 @@ function memStore() { var m = {}; return { getItem: function (k) { return k in m
 
 var asyncTests = [];
 function at(name, fn) { asyncTests.push([name, fn]); }
+function simScan(name) { return obd.scan(obd.simTransport(obd.SCENARIOS[name], 0)); }
+at('obd scan over the simulator: cleared codes are caught', function () {
+  return simScan('cleared').then(function (s) {
+    assert.deepStrictEqual([s.mil, s.stored.length, s.permanent[0], s.distSinceClear, s.vin, s.coolant, s.voltage, s.running], [false, 0, 'P0301', 28, 'JN8AS5MV4FW123456', 50, 12.6, false]);
+    var ids = obd.analyze(s, 'JN8AS5MV4FW123456').filter(function (f) { return f.status === 'issue'; }).map(function (f) { return f.id; }).sort();
+    assert.deepStrictEqual(ids, ['obd-cleared', 'obd-cold', 'obd-dtc-P0301', 'obd-erased', 'obd-ready']);
+  });
+});
+at('obd scan over the simulator: light on, transmission code, lean trims', function () {
+  return simScan('mil').then(function (s) {
+    assert.deepStrictEqual(s.stored, ['P0730', 'P0171']);
+    assert.ok(s.running && s.voltage === 14 && s.ltft1 > 14);
+    var f = obd.analyze(s, '');
+    var ids = f.filter(function (x) { return x.status === 'issue'; }).map(function (x) { return x.id; }).sort();
+    assert.deepStrictEqual(ids, ['obd-dtc-P0171', 'obd-dtc-P0730', 'obd-mil', 'obd-trim']);
+    assert.deepStrictEqual(f.filter(function (x) { return x.id === 'obd-mil'; })[0].issue.cost, [0, 0]);
+  });
+});
+at('obd scan: car not answering gives a clear message', function () {
+  return obd.scan(obd.simTransport({ ATZ: 'ELM327 v1.5', '0100': 'UNABLE TO CONNECT' }, 0)).then(function () { assert.fail('should reject'); }, function (e) { assert.ok(/Turn the key to ON/.test(e.message)); });
+});
 at('plan: re-rolls until a loop fits, then hands off to Google Maps', function () {
   var log = [], calls = 0;
   var f = fakeFetch([
@@ -238,6 +260,39 @@ t('offer starts from the market price when the car is overpriced', function () {
   assert.deepStrictEqual([o.opening, o.target, o.walkaway], [11000, 11500, 12000]);
   var o2 = score.offer(12000, 1000, 2000, { fair: 13000 });
   assert.strictEqual(o2.from, 'asking');
+});
+
+// ---- OBD ----
+t('obd: parse PIDs, codes and VIN', function () {
+  assert.deepStrictEqual(obd.pid01('SEARCHING...\r41 0C 1A F8\r\r>', '0C'), [0x1A, 0xF8]);
+  assert.strictEqual(obd.pid01('NO DATA\r>', '0C'), null);
+  assert.deepStrictEqual(obd.parseDtcs('43 02 01 33 01 71\r>', '03', true), ['P0133', 'P0171']);
+  assert.deepStrictEqual(obd.parseDtcs('43 01 33 00 00 00 00\r>', '03', false), ['P0133']);
+  assert.deepStrictEqual(obd.parseDtcs('43 00\r>', '03', true), []);
+  // multi-frame CAN with three codes, plus a C and a U code
+  assert.deepStrictEqual(obd.parseDtcs('008\r0: 43 03 03 00 41 23\r1: C1 01 00 00 00 00\r>', '03', true), ['P0300', 'C0123', 'U0101']);
+  assert.strictEqual(obd.parseVin('014\r0: 49 02 01 31 47 31\r1: 4A 43 35 34 34 34 52\r2: 37 32 35 32 33 36 37\r>'), '1G1JC5444R7252367');
+  // older protocols: one line per frame
+  assert.strictEqual(obd.parseVin('49 02 01 00 00 00 31\r49 02 02 47 31 4A 43\r49 02 03 35 34 34 34\r49 02 04 52 37 32 35\r49 02 05 32 33 36 37\r>'), '1G1JC5444R7252367');
+  var st = obd.parseStatus([0x82, 0x07, 0x65, 0x61]);
+  assert.ok(st.mil && st.count === 2 && !st.diesel);
+  assert.deepStrictEqual(st.monitors.filter(function (m) { return !m.ready; }).map(function (m) { return m.name; }), ['Catalytic converter', 'Oxygen sensors', 'Oxygen sensor heaters']);
+});
+t('dtc meanings with family fallback', function () {
+  assert.strictEqual(dtc.describe('P0420').sev, 'major');
+  assert.ok(/Transmission/.test(dtc.describe('P0799').text));
+  assert.ok(/Manufacturer-specific/.test(dtc.describe('P1234').text));
+});
+t('obd analyze: honest car vs cleared codes', function () {
+  var clean = obd.analyze({ mil: false, stored: [], pending: [], permanent: [], distSinceClear: 12000, warmups: 255, minSinceClear: 10000,
+    monitors: [{ name: 'Catalytic converter', ready: true }, { name: 'Fuel vapour (EVAP) system', ready: false, evap: true }],
+    vin: 'JN8AS5MV4FW123456', coolant: 8, ambient: 6, running: false, voltage: 12.7 }, 'JN8AS5MV4FW123456');
+  assert.ok(clean.every(function (f) { return f.status === 'ok'; }), JSON.stringify(clean.filter(function (f) { return f.status !== 'ok'; })));
+  var cleared = obd.analyze({ mil: false, stored: [], pending: ['P0301'], permanent: ['P0301'], distSinceClear: 28, warmups: 3,
+    monitors: [{ name: 'Catalytic converter', ready: false }, { name: 'Oxygen sensors', ready: false }], vin: 'JN8AS5MV4FW123456', coolant: 50, ambient: 10, running: false, voltage: 12.6 }, 'JN8AS5MV4FW999999');
+  var bad = cleared.filter(function (f) { return f.status === 'issue'; }).map(function (f) { return f.id; });
+  assert.deepStrictEqual(bad.sort(), ['obd-cleared', 'obd-cold', 'obd-dtc-P0301', 'obd-erased', 'obd-ready', 'obd-vin']);
+  assert.strictEqual(cleared.filter(function (f) { return f.id === 'obd-vin'; })[0].issue.sev, 'dealbreaker');
 });
 
 asyncTests.reduce(function (p, x) {

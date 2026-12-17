@@ -1,99 +1,187 @@
-# Appraiser Buddy: product and business plan (draft)
+# Appraiser Buddy: product and business plan
+
+*Draft, December 2026. Prices and competitor details come from public store listings and websites read on that date; check them before quoting.*
 
 ## 1. Who it's for and the promise
 
-**Everyday used-car shoppers who don't know much about cars.** They're nervous about being ripped off, they don't know what to look at, and they don't know what a fair price is.
+**Everyday used-car shoppers who don't know much about cars.** They worry about being ripped off, don't know what to look at, and don't know what a fair price is. Many buy privately (Facebook Marketplace, Kijiji, Craigslist), with no dealer and no warranty.
 
-Promise: *"Check a used car like a mechanic, and know exactly what to pay, in about 30 minutes."*
+> **"Check a used car like a mechanic, and know exactly what to pay, in about 30 minutes."**
 
-The user should never have to know car jargon. Every check says what to look at, what it means in plain words, and what it costs to fix.
+Buddy, the mascot, guides every step in plain language. Every check says what to look at, what it means, and what it costs to fix. Nobody needs car jargon.
 
-## 2. What's already out there (Dec 2026)
+## 2. Competitors
 
-| Product | What it does | Price | What we take from it / where we differ |
+### Closest to what we do
+
+| App | What it does | What it's missing (our gap) |
+|---|---|---|
+| **Car Inspector: Used Car Check** (iOS) | About 90 photo-guided checks, a verdict, a PDF report for a seller or mechanic. The closest match. | No repair costs, test-drive plan, price check, offer, or computer scan |
+| **Kaime** (iOS) | AI-assisted inspection report, estimated value, known chronic defects | No test-drive plan, offer script, or computer scan |
+| **CarIntel** (iOS) | "AI co-pilot": vehicle analysis, market value, recall alerts, negotiation tips | No guided inspection or test drive |
+| **Inspectrai, Vehixly, FairMoto, CarMark** | AI photo damage scans, or reliability info from a photo | One feature each. Accuracy isn't independently tested, and a photo can't hear a CVT whine or read an erased code. |
+| **CarCheck, Checklist Used Cars, Used Car Buying Guide** | Checklists; free, about $5, or in-app purchases | Generic lists, no prices or offer |
+
+### Next door (different job, same buyer)
+
+| Product | What it does | Price | What it means for us |
 |---|---|---|---|
-| **Checklist apps** (Checklist Used Cars, CarCheck, Car Inspector, Used Car Buying Guide) | Long question lists, some with PDF export | Free to ~$5 one-time, or in-app purchases | Proves people want a guided checklist. Most are long and generic, with no prices, no test-drive plan and no offer. |
-| **AI photo apps** (Inspectrai, Kaime, CarIntel, Vehixly, FairMoto) | Photo damage scans, reliability info, value estimates, negotiation tips | Mostly in-app purchases | Shows where things are heading (photo AI, "co-pilot" framing). Accuracy isn't independently tested; a photo can't hear a CVT whine. |
-| **Carfax / AutoCheck** | Vehicle history reports | Carfax about $45–50 per report, AutoCheck about $30 | The paper history. We complement it (condition and price) and can refer to it. |
-| **Mobile inspectors** (Lemon Squad and others) | A mechanic inspects the car for you | About $220 (Lemon Squad); about $70–200 at local shops | The gold standard, but costly and slow (24–48 h). Our price sits far below it; for major red flags we refer people to them. |
-| **CarEdge** | Pricing data, AI negotiator, concierge | Pro is a monthly subscription; AI agent about $50 per car; concierge $999 | People pay for negotiation help. A common pattern is subscribing for a month during the search, then cancelling. |
-| **FIXD** | OBD2 sensor and app | Sensor about $60, Premium about $70–100 a year | A warning: many complaints about trials that turned into subscriptions without clear consent. **We don't auto-renew. Trust is the brand.** |
+| **Carfax / AutoCheck** | Vehicle history reports | Carfax about $45–50; AutoCheck about $30 | Paper history. We check condition and price, and can refer people to them. |
+| **Mobile inspectors** (Lemon Squad and others) | A mechanic inspects the car for you | About $220 on site, about $60 live video; local shops about $70–200 | The gold standard, but costly and slow (24–48 h). We cost far less, and refer people to them for major red flags. |
+| **CarEdge** | Price data, AI negotiator, concierge | About $50 per car (AI); monthly Pro; $999 concierge | People pay for negotiation help. A common pattern is to subscribe for a month during the search, then cancel. |
+| **FIXD** | OBD2 sensor and app | Sensor about $60; Premium about $70–100 a year | Shows people will buy a sensor. Many complaints about trials turning into subscriptions; **we never auto-renew.** |
+| **CarGurus, Autotrader, Carfax app** | Listings and deal ratings | Free | Where shoppers start. Help them *find* the car, not *check* it. |
 
-**Our gap:** nobody combines the *guided inspection*, a *test-drive route that exposes hidden problems*, *model-specific known issues*, the *market price*, and a *ready-to-use offer* in one simple flow at an impulse price.
+### Where we stand
+No product we found combines a **guided inspection**, a **test-drive route that exposes hidden problems**, **known issues for the model**, a **computer scan that catches erased codes**, the **market price**, and a **ready-to-use offer** in one simple flow at an impulse price. The AI-photo apps are new and growing, so this category is heating up and speed matters.
 
-## 3. Business model: free to start, pay at the moment of value
+## 3. Features: what sets us apart
 
-The free tier must be genuinely useful, so people trust it and tell friends. The paid part is the thing they need right before handing over thousands of dollars: **the numbers.**
+Status: **Built** = in the app now (`appraiser/`). **Next** = before or right after launch. **Later** = after launch, once there's traction.
 
-### Free (the hook)
-- VIN lookup and car details
-- The **first known issue** for the model, in full (the "wow, it knew that" moment); the others are listed with severity but locked
-- The full **walkaround checklist**, with plain-language "how to check" help and photos
-- The **15-minute test-drive loop**: route planning, Google Maps hand-off, and checklists for each leg
-- **Price check**: enter similar listings and see their median price
-- **Report**: condition score, verdict, and the list of problems found
+### Built
+1. **15-Minute Diagnostic Loop** *(our signature feature, and nobody else has it)*. It plans a 12–18 minute route from the seller's address with four legs: cold start and crawl, a parking lot, a highway merge, and a hot return. Then it hands off to Google Maps for voice navigation (works with Android Auto and CarPlay). Sellers' 5-minute neighbourhood loops hide highway vibration, wheel-bearing hum, alignment pull and transmission slip; this loop doesn't.
+2. **Checklists that match the drivetrain.** Automatic, CVT, dual-clutch, manual, hybrid, EV and AWD each get the right test cues.
+3. **Known issues for the model, from the VIN.** 34 rules for model-year failure traps: Nissan CVT, Ford PowerShift, Hyundai/Kia Theta II, and more. Each says why it matters, how to check, and what it costs.
+4. **Computer check with an OBD2 adapter** *(new)*:
+   - **Catches erased codes.** It reads how many km and warm-ups have passed since the codes were cleared, plus the emissions self-checks a reset leaves unfinished.
+   - **Permanent codes** the car keeps even after an erase.
+   - **VIN in the engine computer vs. the car's paperwork.** A mismatch is a deal-breaker.
+   - **Was the engine warmed up before you arrived?** Coolant temperature vs. outside temperature.
+   - **Battery and charging voltage, and fuel mixture.**
+   - **Trouble codes in plain English,** with repair ranges.
+   - Uses a Bluetooth LE adapter (about $20–30) through Chrome on Android. FIXD reads codes; we frame it as **"what is the seller hiding?"**
+5. **Guided walkaround** with plain-language "how to check" help and photo evidence.
+6. **Price check** from 3–5 comparable listings: a fair price for this car's mileage, and whether the asking price is too high.
+7. **Report and offer.** A score and verdict, the problems with repair costs, and an offer ladder (open at / aim for / walk away above) that starts from the market price when a car is overpriced. Plus a word-for-word script and a PDF.
+8. **Buddy design:** friendly, modern, dark mode, one-handed use, km/h or mph.
 
-### Paid ("Buddy Pass", one-time, nothing renews)
-| Pass | Price | What it is | Who buys it |
-|---|---|---|---|
-| **Deal Pass** | $7.99 | Everything unlocked for one car, forever | Someone serious about one car |
-| **Car Hunt Pass** | $14.99 | Every car they check for 30 days | Most shoppers: people look at 2–5 cars |
+### Next (to launch)
+9. **Scam shield for private sales.** Paste a listing link or screenshot to fill in the car and price, then flag:
+   - stolen or reused photos
+   - a VIN that doesn't match the car or the listing
+   - a price that's too good to be true
+   - loans still owed on the car: point to the official lien check (for example Ontario's Used Vehicle Information Package, US title and NMVTIS checks)
+   - unsafe payment requests, with tips for a safe meeting
+10. **Questions to send the seller before you go.** A free, shareable script: "Is it a CVT? When was the timing belt done? Can I see it with a cold engine?" It saves wasted trips and markets the app (a "Sent with Appraiser Buddy" link).
+11. **Pro plan for flippers and inspectors:** unlimited cars and branded PDF reports.
+12. **Restore my pass** from the email receipt (for a new phone or a cleared browser).
+13. **Public "known problems" pages** for each model, generated from our data (the main SEO channel, section 6).
 
-Unlocks: repair cost for every problem, all known issues with costs, the fair price adjusted for mileage (and whether the asking price is too high), the offer numbers (open / aim / walk away), a word-for-word offer script, and a shareable PDF report.
+### Later
+14. **Record the cold start.** Record the first seconds of the engine starting, with a guide to what a chain rattle, lifter tick or belt squeal sounds like. Later, AI sound classification.
+15. **True cost of ownership:** maintenance due at this mileage (timing belt, transmission fluid, brakes), fuel and insurance estimates, the next big service. Answers "can I afford it?", not only "is it fair?".
+16. **Phone a friend:** share the live checklist with a knowledgeable friend, or book a paid mechanic on video (referral fee).
+17. **Paperwork step:** a bill of sale template and ownership-transfer steps for each province or state, safety certificate and emissions test notes.
+18. **AI photo checks** (paint mismatch, panel gaps, rust, tire wear), feeding the same scorecard.
+19. **Hands-free audio during the drive,** with one-tap voice notes to flag a problem at a red light.
+20. **Phone sensors in the cupholder:** accelerometer and GPS to measure highway vibration and pull under hard braking.
+21. **Owner mode (Garage):** after the purchase, maintenance reminders for the model's known issues and recall alerts. This keeps people in the app until their next purchase.
+22. **More known issues:** grow the database from 34 to 100+ rules, prioritised by search demand.
 
-**Why these prices:** the shopper is about to spend $5,000–30,000. A Carfax costs about $45–50 and a mobile inspection about $220, so $8–15 is an easy "yes" if it saves even $100. The one-time "no subscription" message answers the biggest complaint in this category (FIXD).
+### Canada first
+Our test-drive cues already speak km/h, and private sales there have their own steps: the Ontario lien package, safety certificates, provincial transfer rules. There's also less competition than in the US. Launch in Canada and the US together, and lead the marketing in Canada.
 
-### Steady revenue (the part that recurs)
-Car buyers only buy every few years, so recurring revenue comes from other groups and other channels:
+## 4. Business model
 
-1. **Pro: $12.99 a month** for side-hustle car flippers, small lots, and mobile inspectors. Unlimited cars, and (to build) branded PDF reports they hand to their own customers. These users buy cars every week, so this is the real recurring income. The paywall already links to it.
-2. **Partner referrals**, shown only at the moment they help and always labelled:
-   - a vehicle-history report (affiliate programmes)
-   - "Book a mobile inspection" when the score is low or there's a deal-breaker (referral fee)
-   - later: car loans, insurance quotes and extended warranties. These pay well, but they must never steer the verdict, so keep them out of the score and offer screens.
-3. **Annual "Garage" plan (later, optional)**: after the purchase, switch to owner mode, with maintenance reminders for that model's known issues and recall alerts. This keeps people in the app until their next purchase. Price around $19.99 a year, or keep it free to retain users.
-4. **Business deals (later)**: a white-label version for credit unions and auto lenders to offer their borrowers.
+### Free (the hook: useful on its own, so people trust it and share it)
+- VIN lookup, car details
+- First known issue in full; the rest listed with severity
+- Full walkaround and test-drive checklists, photos, notes
+- The 15-minute loop and the Google Maps hand-off
+- **The computer check:** codes, erased-code detection, VIN match. This is the "wow" that gets the app talked about.
+- Price check: median of the listings entered
+- Score, verdict, list of problems found
+
+### Passes (one-time, nothing renews: our trust promise)
+| Pass | Price | What it is |
+|---|---|---|
+| **Deal Pass** | $7.99 | Everything for one car, forever |
+| **Car Hunt Pass** | $14.99 | Every car for 30 days (most shoppers look at 2–5) |
+
+A pass unlocks repair costs for every problem and trouble code, all known issues with costs, the fair price for the car's mileage and how the asking price compares, the offer numbers, the offer script, and the PDF to share.
+
+**Why these prices:** the buyer is about to spend $5,000–30,000. A Carfax costs about $45–50 and an inspection about $220, so $8–15 is an easy yes if it saves $100.
+
+### Recurring and extra revenue
+1. **Pro, about $12.99 a month,** for flippers, small lots and mobile inspectors, who buy cars weekly: unlimited cars, branded reports.
+2. **OBD2 adapter sales:**
+   - affiliate links to recommended Bluetooth LE adapters (wired in: `partners.adapter` in `js/config.js`)
+   - later, our own branded adapter bundled with a Car Hunt Pass, as FIXD does with its sensor but without a subscription
+3. **Partner referrals,** always labelled and never affecting the score or verdict:
+   - history reports
+   - mobile or video inspections, suggested when the score is low
+   - later: loans, insurance and warranties
+4. **Garage plan** (optional, about $19.99 a year) for owner mode, or keep it free to retain users.
+5. **Business deals:** a white-label version for credit unions and lenders to offer their borrowers.
 
 ### Rough numbers
 - Stripe takes about 2.9% + $0.30, so a $7.99 pass nets about $7.45 and a $14.99 pass about $14.25.
-- Running costs are close to zero: static hosting plus one small claim worker. The free public map and routing servers are fine for testing only. At scale, budget about $50–200 a month for a hosted router and Overpass cache, or self-host them.
-- Example: 10,000 monthly users × 4% buying a pass × $12 average = about **$4,800 a month**, plus Pro and referrals. Treat these numbers as placeholders until real conversion data exists.
+- Running costs are close to zero: static hosting plus one small claim worker. The free public map and routing servers are for testing only; budget about $50–200 a month at scale.
+- **Example:** 10,000 monthly users × 4% buying a pass × $12 average ≈ **$4,800 a month**, plus Pro, adapter and referral income. These are placeholders until real conversion data exists.
 
-## 4. How people find it
-- **SEO from our own data:** a public page per model and year range, such as "2013–2018 Nissan Altima: known problems and what to check before buying", generated from `gotchas.js`. These searches happen right before a purchase, and each page links into the app.
-- **Shareable reports:** every shared report or offer script carries a "Checked with Appraiser Buddy" link.
-- **Short-form video:** "the 15-minute test drive that catches what sellers hide" is very demonstrable.
-- **Communities:** Reddit r/whatcarshouldIbuy and r/UsedCars, and local Facebook groups. Be helpful first.
+## 5. Being found in the app stores (ASO)
 
-## 5. Payments and app stores
-- **Now (web app):** Stripe Payment Links, then a tiny claim worker (`server/claim-worker.js`) that checks the payment and returns a signed pass token, which the app verifies with a public key. No accounts, no passwords, nothing stored about the buyer in the app.
-- **Google Play:** an installable web app needs no store. If we list it on Play (as a wrapped web app, TWA), Google's billing rules apply to digital unlocks, so we'd use Play Billing (or Google's alternative-billing programme where it's available) for purchases made inside the Play version. Web purchases stay on Stripe.
-- **iOS:** the same applies with Apple In-App Purchase if we ship a native or wrapped app.
+The stores don't publish exact search numbers and don't use hashtags. Ranking comes from words in specific listing fields, plus downloads, ratings and engagement.
 
-## 6. Principles (the brand)
-1. Useful for free, no tricks: no auto-renewing trials, cancel-proof by design.
-2. Plain language everywhere; a buddy, not a mechanic lecturing you.
+**How to see what people search:**
+- **Autocomplete in both stores** (free). Type "used car…", "car insp…", "vin…", "test drive…" and note the suggestions. They're ordered by popularity.
+- **Apple Search Ads** (free account). Shows Apple's own 0–100 popularity score for any keyword. A small campaign (about $50) gives a report of the exact phrases people typed.
+- **Google Play Console** (after launch). Shows the search terms that led to installs.
+- **Google Trends and Keyword Planner** for web searches ("used car checklist", "pre purchase inspection").
+- **Paid tools:** AppTweak, Sensor Tower, Appfigures, FoxData, Astro. On iOS they use Apple's popularity score; on Google Play every tool is estimating.
+- **Allow 2–4 weeks** (Apple) **or 4–6 weeks** (Google) to judge any change.
+
+**Where the words go:**
+- **Apple:** name (30 characters), subtitle (30), a hidden keyword field (100, comma-separated, no repeats of words already in the name). In-app purchase names are indexed too.
+- **Google:** title (30), short description (80), full description (4,000). Use the key phrases naturally a few times; there's no keyword field.
+
+**Starting candidates:**
+- Name: "Appraiser Buddy: Used Car Check"
+- Subtitle or short description: "Inspect, test drive & offer"
+- Keywords: used car inspection, used car checklist, car buying, test drive, OBD2 scanner, car price, car problems, mechanic, VIN
+
+"VIN check" gets many searches but is dominated by Carfax-type apps, so keep it secondary. Confirm everything against the popularity scores before launch.
+
+**Store screenshots** should lead with what's unique:
+1. "Catches codes the seller erased"
+2. "The 15-minute test drive that exposes hidden problems"
+3. "Know exactly what to offer"
+
+## 6. Growth beyond the stores
+- **SEO pages from our data:** "2013–2018 Nissan Altima: known problems and what to check before buying", one per model and year range, each opening the app. These searches happen right before a purchase.
+- **Things people share:** the pre-visit seller questions, offer scripts and PDF reports all carry a link.
+- **Short videos:** "The seller cleared the check-engine light. Here's how to tell", and "The 15-minute test drive dealers don't want you to take".
+- **Communities:** Reddit r/UsedCars and r/whatcarshouldIbuy, local buy-and-sell groups. Be helpful first.
+
+## 7. Payments and app stores
+- **Web app (now):** Stripe Payment Links, then a small claim worker that confirms payment and returns a signed pass token, which the app verifies. No accounts and no passwords (`server/claim-worker.js`).
+- **Google Play:** if we list a wrapped version (TWA), Google's rules require Play Billing for digital unlocks bought inside that version (or Google's alternative-billing programme where offered). Web purchases stay on Stripe.
+- **iPhone:** Safari can't reach Bluetooth from a web app, so **on iPhone the computer check needs a native app.** Plan a native iOS app with In-App Purchase once Android proves demand. Everything else works on iPhone today.
+
+## 8. Principles (the brand)
+1. Useful for free, no tricks: no auto-renewing trials, nothing to cancel.
+2. Plain language everywhere; a buddy, not a lecture.
 3. Partner links never change a score or verdict, and are always labelled.
-4. Honest limits: estimates, not quotes; for big red flags we say "get a pro inspection".
+4. Honest limits: estimates, not quotes; for big red flags, "get a professional inspection".
+5. Data stays on the phone unless the user shares it.
 
-## 7. What to measure
-- Activation: % of new users who decode a VIN or enter a car
-- Depth: % who finish 60% of the walkaround; % who plan a loop
-- Paywall: views → purchase rate, Hunt vs Deal split
-- Referral clicks and conversions
-- Pro trials → paid; Pro churn
+## 9. What to measure
+- **Activation:** decoded a VIN or entered a car
+- **Depth:** finished 60% of the walkaround; planned a loop; ran a computer check
+- **Paywall:** views → purchases; Car Hunt vs Deal split; which locked item was tapped
+- **Adapter link clicks;** referral clicks and conversions
+- **Pro:** trials → paid, churn
+- **App stores:** impressions → installs, keyword rankings
 
-## 8. Roadmap
-**Next (to launch):**
-- Connect Stripe: create the products, then deploy the claim worker
-- Pro features: unlimited cars and branded reports
-- A "restore my pass" option by email receipt
-- The SEO model pages, generated from the gotcha data
-- Privacy-friendly analytics
-
-**After launch:**
-- Listing link import: paste a link to fill the car, the asking price and comps
-- AI photo checks (paint mismatch, rust, tire wear) feeding the same scorecard
-- Hands-free audio during the drive; phone-sensor vibration and braking checks
-- Owner mode with maintenance reminders and recalls (the Garage plan)
-- Canada and the US first (km/h and mph are already supported); grow the gotcha database to about 100 rules
+## 10. Order of work
+1. **Done:** the inspection, the loop, known issues, price check, report and offer, Buddy design, passes (demo mode), computer check.
+2. **Next:**
+   - connect Stripe and deploy the claim worker
+   - test the computer check on real adapters and cars (Vgate, Veepeak, Vlinker; CAN and older protocols)
+   - scam shield and the pre-visit seller questions
+   - Pro features and restore-my-pass
+   - SEO model pages
+   - analytics
+   - store listings with the ASO keywords
+3. **Then:** cold-start recording, true cost of ownership, phone a friend, paperwork, AI photos, hands-free audio and phone sensors, owner mode, the native iOS app.

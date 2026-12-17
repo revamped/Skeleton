@@ -15,6 +15,15 @@ The app has five tabs. Buddy, the mascot, gives a tip in plain language at each 
 2. **Inspect**: a walkaround covering paperwork, body, tires and brakes, underbody, engine bay and cabin. Mark each check **Looks good / Problem / Skip**.
    - Tap **?** for what to look at and why.
    - For a problem, pick what you found, then add a note and photos. Photos are stored on the phone only.
+   - **Computer check (OBD2)** sits at the top of Inspect. Plug in a Bluetooth LE ELM327 adapter (about $20–30) and tap **Scan the car**. It works in Chrome on Android, and in Chrome or Edge on a computer; iPhone browsers can't reach Bluetooth. The scan reads:
+     - the check-engine light and stored, pending and permanent trouble codes, explained in plain English
+     - the km, warm-ups and running time since codes were last cleared, and which emissions self-checks aren't finished, which together catch erased codes
+     - the VIN stored in the engine computer, checked against the car (it also fills in the VIN if you haven't)
+     - coolant vs. outside temperature (was the engine warmed up before you arrived?)
+     - battery or charging voltage, and fuel trims when the engine is running
+
+     Each result becomes a check in the report.
+   - To try the check without an adapter, add `?obdsim=cleared`, `?obdsim=clean` or `?obdsim=mil` to the URL to use a simulated adapter.
 3. **Drive**: the 15-Minute Diagnostic Loop (below). Each leg has checks that match the drivetrain, with the model's known issues at the top. **Read aloud** speaks a leg's brief.
 4. **Price**: enter 3–5 similar listings. Search shortcuts open Google, Facebook Marketplace, CarGurus and AutoTrader.
    - With 3 or more listings that differ in mileage, the app fits price against mileage to estimate a fair price at this car's mileage. Otherwise it uses the median.
@@ -30,6 +39,7 @@ The app has five tabs. Buddy, the mascot, gives a tip in plain language at each 
 | Free | With a pass |
 |---|---|
 | VIN lookup, car details | — |
+| Computer check: codes, erased-code detection, VIN match | Repair ranges for each trouble code |
 | First known issue in full; the others' titles and severity | All known issues with typical repair costs |
 | Full walkaround and drive checklists, photos, notes | Repair estimate for every problem (editable) |
 | Test-drive loop planning and Google Maps hand-off | — |
@@ -87,6 +97,7 @@ There are no accounts: a purchase gives a signed token, and the app checks it. W
 | `js/market.js` | Fair price from comparable listings (mileage fit or median), price verdict, search links |
 | `js/pass.js`, `js/config.js` | Passes: checking the signed token, checkout links, demo mode; shop settings |
 | `js/ui.js` | Buddy mascot, icons, progress rings |
+| `js/obd.js`, `js/data/dtc.js` | OBD2 over Web Bluetooth: ELM327 session, response parsers, scan, analysis, simulator; trouble-code meanings |
 | `server/claim-worker.js`, `tools/make-keys.js` | Payment claim endpoint and signing-key generator |
 | `STRATEGY.md` | Competitors, business model, pricing, growth and roadmap |
 | `js/app.js` | The screens (Home, Inspect, Drive, Price, Report) and the paywall |

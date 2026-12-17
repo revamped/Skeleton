@@ -184,6 +184,19 @@ textarea.note { min-height: 0; }
 .photo-prompt { font-size: .88rem; color: var(--muted); margin-bottom: .5rem; display: grid; gap: .45rem; }
 .photo-prompt > span { display: flex; gap: .4rem; align-items: flex-start; }
 
+/* ---- computer check ---- */
+.scan h2 { display: flex; align-items: center; gap: .4rem; }
+.steps { margin: .4rem 0 .2rem; padding-left: 1.3rem; display: grid; gap: .3rem; font-size: .93rem; }
+.progress { height: 10px; border-radius: 999px; background: var(--soft); overflow: hidden; margin: .6rem 0; }
+.progress span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--violet), var(--brand)); transition: width .3s; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .45rem; margin: .6rem 0 .3rem; }
+.tile { background: var(--soft); border-radius: 14px; padding: .55rem .5rem; display: grid; gap: .1rem; text-align: center; }
+.tile span { font-size: .7rem; font-weight: 700; color: var(--muted); line-height: 1.2; }
+.tile b { font-size: .98rem; font-weight: 800; }
+.tile.good b { color: var(--good); } .tile.bad { background: var(--bad-soft); } .tile.bad b { color: var(--bad); } .tile.warn b { color: var(--warn); }
+.scan .tip { margin: .6rem 0; }
+.scan-items .item:first-child { border-top: 0; }
+
 /* ---- drive ---- */
 .route .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; text-align: center; }
 .route .stats > div { background: var(--soft); border-radius: 16px; padding: .55rem .2rem; }

@@ -178,6 +178,26 @@ function osrm() {
   await page.click('.tabbar [data-tab=drive]');
   assert.ok(/20–30 mph/.test(await page.textContent('details[data-leg="0"] .road')), 'mph conversion');
 
+  // ---- Computer check with a simulated adapter (seller cleared codes yesterday) ----
+  await page.goto(base + '?obdsim=cleared#inspect');
+  await page.click('[data-act=scan]');
+  await page.waitForSelector('#scan-card .tiles', { timeout: 15000 });
+  var tiles = await page.textContent('#scan-card .tiles');
+  assert.ok(/Off/.test(tiles) && /28 km ago/.test(tiles) && /Matches/.test(tiles) && /12\.6 V/.test(tiles), tiles);
+  assert.ok(await page.isVisible('#scan-card >> text=Heads up!'));
+  for (var id of ['obd-erased', 'obd-cleared', 'obd-ready', 'obd-cold', 'obd-dtc-P0301']) {
+    assert.ok(await page.isVisible('#row-' + id + '.is-issue'), id);
+  }
+  assert.ok(await page.isVisible('#row-obd-vin.is-ok'));
+  if (SHOTS) { await page.locator('#scan-card').scrollIntoViewIfNeeded(); await page.screenshot({ path: path.join(SHOTS, '8-scan.png'), fullPage: true }); }
+  await page.click('.tabbar [data-tab=report]');
+  assert.ok(/Trouble codes were erased but the fault is still there/.test(await page.textContent('.findings')));
+  assert.ok(/P0301 \(permanent\)/.test(await page.textContent('.findings')));
+  // Survives a reload.
+  await page.reload();
+  await page.click('.tabbar [data-tab=inspect]');
+  await page.waitForSelector('#scan-card .tiles');
+
   // ---- Real purchase tokens (signed) on a fresh page with payments configured ----
   var kp = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   var pub = await webcrypto.subtle.exportKey('jwk', kp.publicKey);
