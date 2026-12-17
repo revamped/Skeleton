@@ -401,7 +401,7 @@
     var pr = CFG.prices || PASS.CONFIG.prices, demo = PASS.demo();
     var el = $('#sheet');
     el.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="pw-title"><button class="icon-btn close" data-act="close-sheet" aria-label="Close">' + I('close') + '</button>' +
-      '<div class="pw-head">' + U.buddy('party', 84) + '<h2 id="pw-title">Know exactly what to pay</h2><p class="muted">It's easy to overpay or miss a costly problem. A pass shows you the numbers.</p></div>' +
+      '<div class="pw-head">' + U.buddy('party', 84) + '<h2 id="pw-title">Know exactly what to pay</h2><p class="muted">It\'s easy to overpay or miss a costly problem. A pass shows you the numbers.</p></div>' +
       '<ul class="perks">' + ['Repair cost for every problem you flag', 'All known issues for this model, with costs', 'Fair price for this car\'s mileage', 'Your offer numbers and a word-for-word script', 'Shareable PDF report'].map(function (t) { return '<li>' + I('check') + t + '</li>'; }).join('') + '</ul>' +
       '<div class="plans">' +
       plan('hunt', 'Car Hunt Pass', pr.hunt, 'Every car you check for 30 days', true) +
