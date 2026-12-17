@@ -1,0 +1,223 @@
+/* Unit tests for the offline logic. Run: node appraiser/tools/test.js */
+var assert = require('assert');
+var path = require('path');
+var js = function (p) { return require(path.join(__dirname, '..', 'js', p)); };
+var vin = js('vin.js'), route = js('route.js'), score = js('score.js');
+var gotchas = js('data/gotchas.js'), cl = js('data/checklists.js');
+
+var n = 0;
+function t(name, fn) { fn(); n++; console.log('ok', name); }
+
+// ---- VIN ----
+t('check digit on known-good VINs', function () {
+  ['1HGCM82633A004352', '1M8GDM9AXKP042788'].forEach(function (v) {
+    assert.strictEqual(vin.checkDigit(v), v[8], v);
+  });
+});
+t('decodeLocal: year cycle and make', function () {
+  var r = vin.decodeLocal('1HGCM82633A004352');
+  assert.ok(r.valid && r.checkOk);
+  assert.strictEqual(r.year, 2003);
+  assert.strictEqual(r.make, 'HONDA');
+  var n2 = vin.decodeLocal('1N4AL3AP5DC123456'); // position 7 letter -> 2010+ cycle, D -> 2013
+  assert.strictEqual(n2.year, 2013);
+  assert.strictEqual(n2.make, 'NISSAN');
+});
+t('decodeLocal: rejects bad input', function () {
+  assert.ok(!vin.decodeLocal('1HGCM826').valid);
+  assert.ok(!vin.decodeLocal('1HGCM82633A0O4352').valid);
+  var bad = vin.decodeLocal('1HGCM82634A004352');
+  assert.ok(bad.valid && !bad.checkOk && bad.errors.length);
+});
+t('vPIC mapping', function () {
+  var v = vin.fromVpic({ ModelYear: '2015', Make: 'NISSAN', Model: 'Rogue', DisplacementL: '2.488', TransmissionStyle: 'Continuously Variable Transmission (CVT)', DriveType: 'AWD/All-Wheel Drive', FuelTypePrimary: 'Gasoline', ErrorCode: '0' });
+  assert.deepStrictEqual([v.year, v.make, v.model, v.disp, v.trans, v.drive, v.fuel], [2015, 'NISSAN', 'Rogue', 2.5, 'cvt', 'awd', 'gas']);
+  assert.strictEqual(vin.fromVpic({ ElectrificationLevel: 'BEV (Battery Electric Vehicle)' }).fuel, 'ev');
+  assert.strictEqual(vin.mapTrans('Dual-Clutch Transmission (DCT)'), 'dct');
+  assert.strictEqual(vin.mapTrans('Manual/Standard'), 'manual');
+});
+
+// ---- Gotchas ----
+function ids(v) { return gotchas.match(v).map(function (m) { return m.rule.id + (m.possible ? '?' : ''); }); }
+t('gotchas: Nissan CVT', function () {
+  assert.deepStrictEqual(ids({ make: 'NISSAN', model: 'Rogue', year: 2015, trans: 'cvt' }), ['nissan-cvt']);
+  assert.deepStrictEqual(ids({ make: 'NISSAN', model: 'Rogue', year: 2015, trans: 'manual' }), []);
+  assert.deepStrictEqual(ids({ make: 'NISSAN', model: 'Rogue', year: 2015 }), ['nissan-cvt?']);
+});
+t('gotchas: engine size gates', function () {
+  assert.deepStrictEqual(ids({ make: 'HYUNDAI', model: 'Sonata', year: 2013, disp: 2.4, fuel: 'gas' }), ['hk-theta2']);
+  assert.deepStrictEqual(ids({ make: 'HYUNDAI', model: 'Sonata', year: 2013, disp: 3.3, fuel: 'gas' }), []);
+  assert.deepStrictEqual(ids({ make: 'FORD', model: 'Focus', year: 2014, trans: 'dct' }), ['ford-powershift']);
+  assert.deepStrictEqual(ids({ make: 'CHEVROLET', model: 'Cruze', year: 2013, disp: 1.4 }), ['gm-14t']);
+});
+t('gotchas: Mazda model names', function () {
+  assert.ok(ids({ make: 'MAZDA', model: 'Mazda3', year: 2008 }).indexOf('mazda-rust') >= 0);
+  assert.ok(ids({ make: 'MAZDA', model: '3 i Touring', year: 2008 }).indexOf('mazda-rust') >= 0);
+  assert.ok(ids({ make: 'MAZDA', model: 'CX-5', year: 2014 }).indexOf('mazda-rust') < 0);
+});
+t('gotchas: EVs skip engine traps', function () {
+  assert.deepStrictEqual(ids({ make: 'HYUNDAI', model: 'Kona', year: 2020, fuel: 'ev' }), ['any-ev-battery']);
+});
+
+// ---- Checklist tags ----
+t('powertrain tags filter items', function () {
+  var cvt = cl.tagsFor({ trans: 'cvt', fuel: 'gas', drive: 'awd' });
+  var ev = cl.tagsFor({ fuel: 'ev' });
+  var crawl = cl.LEGS[0].items;
+  var names = function (tags) { return crawl.filter(function (i) { return cl.applies(i, tags); }).map(function (i) { return i.id; }); };
+  assert.ok(names(cvt).indexOf('cvt-judder') >= 0 && names(cvt).indexOf('clutch') < 0 && names(cvt).indexOf('start') >= 0);
+  assert.ok(names(ev).indexOf('ev-start') >= 0 && names(ev).indexOf('start') < 0 && names(ev).indexOf('cvt-judder') < 0);
+  assert.ok(cl.applies({ only: ['awd'] }, cvt));
+});
+
+// ---- Route ----
+t('geometry helpers', function () {
+  assert.ok(Math.abs(route.dist({ lat: 43.65, lon: -79.38 }, { lat: 43.66, lon: -79.38 }) - 1112) < 5);
+  assert.strictEqual(route.geohash(57.64911, 10.40744, 11), 'u4pruydqqvj');
+  assert.deepStrictEqual(route.parseLatLon('43.65, -79.38'), { lat: 43.65, lon: -79.38 });
+  assert.strictEqual(route.parseLatLon('12 Main St'), null);
+  assert.strictEqual(route.parseMaxspeed('100'), 100);
+  assert.strictEqual(route.parseMaxspeed('55 mph'), 88);
+  assert.strictEqual(route.parseMaxspeed('CA:urban'), null);
+});
+var O = { lat: 43.7, lon: -79.4 };
+t('parseAnchors filters parking and roads', function () {
+  var a = route.parseAnchors({ elements: [
+    { type: 'way', center: { lat: 43.71, lon: -79.4 }, tags: { amenity: 'parking', parking: 'surface' } },
+    { type: 'way', center: { lat: 43.705, lon: -79.4 }, tags: { amenity: 'parking', parking: 'underground' } },
+    { type: 'way', center: { lat: 43.706, lon: -79.4 }, tags: { amenity: 'parking', access: 'private' } },
+    { type: 'way', geometry: [{ lat: 43.73, lon: -79.41 }, { lat: 43.73, lon: -79.40 }, { lat: 43.73, lon: -79.39 }], tags: { highway: 'motorway', ref: '401' } },
+    { type: 'way', center: { lat: 43.72, lon: -79.42 }, tags: { highway: 'primary', maxspeed: '50' } },
+    { type: 'way', center: { lat: 43.68, lon: -79.42 }, tags: { highway: 'primary', maxspeed: '80' } }
+  ] }, O);
+  assert.strictEqual(a.lots.length, 1);
+  assert.strictEqual(a.highways.length, 2);
+  assert.deepStrictEqual([a.highways[0].lat, a.highways[0].lon], [43.73, -79.40]); // middle node of the way
+});
+t('pickHighways prefers motorways and distinct roads', function () {
+  var hw = [
+    { lat: 43.72, lon: -79.4, d: 2200, cls: 'primary', ref: '7' },
+    { lat: 43.73, lon: -79.4, d: 3300, cls: 'motorway', ref: '401' },
+    { lat: 43.731, lon: -79.401, d: 3400, cls: 'motorway', ref: '401' },
+    { lat: 43.73, lon: -79.3, d: 8000, cls: 'motorway', ref: '401' },
+    { lat: 43.69, lon: -79.45, d: 4000, cls: 'trunk', ref: '427' }
+  ];
+  var p = route.pickHighways(hw, 4).map(function (h) { return h.ref + '@' + h.d; });
+  assert.deepStrictEqual(p, ['401@3300', '427@4000', '401@8000', '7@2200']);
+});
+t('evaluate measures the highway stretch', function () {
+  // 4 legs' worth of coordinates: leg0 slow (2 segs), leg1 fast (3 segs), leg2 slow (2 segs)
+  var coords = [[0, 0], [0, 0.001], [0, 0.002], [0, 0.003], [0, 0.004], [0, 0.005], [0, 0.006], [0, 0.007]];
+  var r = { duration: 600, distance: 8000, geometry: { coordinates: coords }, legs: [
+    { duration: 200, distance: 1000, annotation: { distance: [500, 500], speed: [10, 10] } },
+    { duration: 200, distance: 4500, annotation: { distance: [1500, 1500, 1500], speed: [25, 28, 27] } },
+    { duration: 200, distance: 2500, annotation: { distance: [1250, 1250], speed: [12, 12] } }
+  ] };
+  var ev = route.evaluate(r, 1);
+  assert.strictEqual(ev.driveMin, 12);
+  assert.strictEqual(ev.fastKm, 4.5);
+  assert.deepStrictEqual(ev.stretch.from, { lat: 0.002, lon: 0 });
+  assert.deepStrictEqual(ev.stretch.to, { lat: 0.005, lon: 0 });
+  assert.ok(route.acceptable(ev));
+});
+t('gmaps URL', function () {
+  var u = route.gmapsUrl(O, [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }]);
+  assert.ok(u.indexOf('origin=43.700000,-79.400000') > 0 && u.indexOf('destination=43.700000,-79.400000') > 0);
+  assert.ok(u.indexOf('waypoints=1.000000,2.000000%7C3.000000,4.000000') > 0);
+  assert.ok(u.indexOf('travelmode=driving') > 0);
+});
+
+// ---- plan() with a fake network ----
+function fakeFetch(handlers, log) {
+  return function (url, init) {
+    log.push(url);
+    for (var i = 0; i < handlers.length; i++) {
+      if (url.indexOf(handlers[i][0]) >= 0) {
+        var body = handlers[i][1](url, init);
+        return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(body); } });
+      }
+    }
+    return Promise.resolve({ ok: false, status: 404, json: function () { return Promise.resolve({}); } });
+  };
+}
+function osrmBody(min, fastSpeed) {
+  var coords = [[-79.4, 43.7], [-79.4, 43.71], [-79.41, 43.73], [-79.40, 43.73], [-79.39, 43.73], [-79.4, 43.7]];
+  return { code: 'Ok', routes: [{ duration: min * 60 / 1.2, distance: 12000, geometry: { coordinates: coords }, legs: [
+    { duration: 100, distance: 1100, annotation: { distance: [1100], speed: [11] } },
+    { duration: 100, distance: 2500, annotation: { distance: [2500], speed: [12] } },
+    { duration: 100, distance: 6000, annotation: { distance: [800, 800, 4400], speed: [fastSpeed, fastSpeed, 13] } }
+  ] }] };
+}
+var anchorsJson = { elements: [
+  { type: 'way', center: { lat: 43.71, lon: -79.4 }, tags: { amenity: 'parking' } },
+  { type: 'way', geometry: [{ lat: 43.73, lon: -79.41 }, { lat: 43.73, lon: -79.40 }, { lat: 43.73, lon: -79.39 }], tags: { highway: 'motorway', ref: '401' } },
+  { type: 'way', center: { lat: 43.69, lon: -79.45 }, tags: { highway: 'trunk', ref: '427' } }
+] };
+function memStore() { var m = {}; return { getItem: function (k) { return k in m ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); }, m: m }; }
+
+var asyncTests = [];
+function at(name, fn) { asyncTests.push([name, fn]); }
+at('plan: re-rolls until a loop fits, then hands off to Google Maps', function () {
+  var log = [], calls = 0;
+  var f = fakeFetch([
+    ['overpass', function () { return anchorsJson; }],
+    ['project-osrm', function () { calls++; return calls === 1 ? osrmBody(26, 25) : osrmBody(15, 25); }]
+  ], log);
+  var store = memStore();
+  return route.plan(O, { fetch: f, storage: store }).then(function (p) {
+    assert.strictEqual(calls, 2);
+    assert.strictEqual(p.tries.length, 2);
+    assert.strictEqual(Math.round(p.eval.driveMin), 15);
+    assert.ok(p.lot && p.hwy.ref === '427');
+    assert.ok(p.gmaps.indexOf('waypoints=43.710000,-79.400000%7C43.730000,-79.410000%7C43.730000,-79.390000') > 0, p.gmaps);
+    assert.ok(Object.keys(store.m).some(function (k) { return k.indexOf('ab.anchors.') === 0; }));
+    // Second plan from the same spot uses the cache: no Overpass call.
+    var before = log.filter(function (u) { return u.indexOf('overpass') >= 0; }).length;
+    return route.plan(O, { fetch: f, storage: store }).then(function () {
+      assert.strictEqual(log.filter(function (u) { return u.indexOf('overpass') >= 0; }).length, before);
+    });
+  });
+});
+at('plan: falls back to the second Overpass server', function () {
+  var log = [];
+  var f = function (url, init) {
+    log.push(url);
+    if (url.indexOf('overpass-api.de') >= 0) return Promise.resolve({ ok: false, status: 429 });
+    return fakeFetch([['kumi', function () { return anchorsJson; }], ['project-osrm', function () { return osrmBody(14, 25); }]], [])(url, init);
+  };
+  return route.plan(O, { fetch: f }).then(function (p) { assert.ok(p.gmaps); assert.ok(log.some(function (u) { return u.indexOf('kumi') >= 0; })); });
+});
+at('plan: no highway anywhere is a clear error', function () {
+  var f = fakeFetch([['overpass', function () { return { elements: [] }; }]], []);
+  return route.plan(O, { fetch: f }).then(function () { assert.fail('should reject'); }, function (e) { assert.ok(/No highway/.test(e.message)); });
+});
+at('geocode: lat,lon passes through; address uses Nominatim', function () {
+  var f = fakeFetch([['nominatim', function () { return [{ lat: '43.1', lon: '-79.2', display_name: 'Somewhere' }]; }]], []);
+  return route.geocode('43.5,-79.5', f).then(function (p) {
+    assert.deepStrictEqual([p.lat, p.lon], [43.5, -79.5]);
+    return route.geocode('12 Main St', f);
+  }).then(function (p) { assert.strictEqual(p.label, 'Somewhere'); });
+});
+
+// ---- Score ----
+t('score, verdict and offer ladder', function () {
+  var items = [
+    { id: 'a', issues: [{ id: 'x', label: 'Tires', sev: 'moderate', cost: [600, 1000] }] },
+    { id: 'b', issues: [{ id: 'y', label: 'Pull', sev: 'minor', cost: [100, 200] }] },
+    { id: 'c', issues: [{ id: 'z', label: 'CVT', sev: 'dealbreaker', cost: [3500, 6000] }] },
+    { id: 'g', gotcha: true, issues: [{ id: 'found', label: 'G', sev: 'major', cost: [1, 2] }] }
+  ];
+  var r = score.compute(items, { a: { status: 'issue', issue: 'x' }, b: { status: 'issue', issue: 'y', cost: [150, 150] }, c: { status: 'ok' } }, 12000);
+  assert.strictEqual(r.score, 92);
+  assert.strictEqual(r.verdict.key, 'clean');
+  assert.deepStrictEqual(r.repair, [750, 1150]);
+  assert.deepStrictEqual([r.offer.opening, r.offer.target, r.offer.walkaway], [10900, 11100, 11300]);
+  assert.strictEqual(r.unchecked.length, 1);
+  var r2 = score.compute(items, { c: { status: 'issue', issue: 'z' } }, 12000);
+  assert.strictEqual(r2.verdict.key, 'walk');
+  assert.ok(/offer \$6,000/.test(score.script(r2, { year: 2015, make: 'NISSAN', model: 'Rogue' })));
+});
+
+asyncTests.reduce(function (p, x) {
+  return p.then(function () { return x[1](); }).then(function () { n++; console.log('ok', x[0]); });
+}, Promise.resolve()).then(function () { console.log('\n' + n + ' tests passed'); }, function (e) { console.error('FAIL', e); process.exit(1); });
