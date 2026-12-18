@@ -158,7 +158,9 @@
     var comps = (cur.comps || []).filter(function (c) { return +c.price > 0; }).length;
     var res = S.compute(allItems(), cur.state, v.asking, market());
     var h = '';
-    var greet = !hasCar
+    var greet = !hasCar && v.make && v.model && !v.year
+      ? 'Let\'s check this <b>' + esc(V.titleCase(v.make) + ' ' + v.model) + '</b>! <b>What year is it?</b> Type it below (or the VIN) and I\'ll show what this model is known for.'
+      : !hasCar
       ? '<b>Hi, I\'m Buddy!</b> Let\'s check out a used car together. No car knowledge needed: I\'ll tell you what to look at, what it means, and what to pay.'
       : nextStep(w, d, comps);
     h += '<section class="hero">' + U.buddy(hasCar ? 'happy' : 'party', 92) + '<div class="bubble big">' + greet + '</div></section>';
@@ -198,6 +200,7 @@
     if (list.length > 1) h += '<button class="card garage-link" data-act="tab" data-tab="garage">' + I('report') + '<span><b>Your garage</b><small>' + list.length + ' cars: compare scores and offers</small></span>' + I('arrow', 'chev') + '</button>';
 
     h += passesCard() + businessCard();
+    h += '<p class="small center"><a href="problems/">Browse known problems by make and model</a></p>';
     h += '<details class="card settings"><summary>' + I('gear') + '<h2>Settings & saved cars</h2></summary><div class="grid">' +
       select('s-units', 'Units', settings.units, [['km', 'km and km/h'], ['mi', 'miles and mph']]) +
       field('s-currency', 'Currency symbol', settings.currency, 'maxlength="4"') +
@@ -1179,6 +1182,18 @@
   // A restore or transfer link opened in a tab where the app is already open only changes the #part.
   window.addEventListener('hashchange', function () { if (/unlock=/.test(location.hash)) claimLink(); });
   PASS.refreshPro().then(function (r) { if (r.length) render(); }, function () {});
+  // Links from the public problems pages: ?make=NISSAN&model=Rogue[&year=2015] starts a check of that car.
+  (function fromLink() {
+    var q = new URLSearchParams(location.search), make = q.get('make'), model = q.get('model');
+    if (!make || !model) return;
+    var v = cur.vehicle;
+    if (v.make || v.vin) { cur = ST.blank(); list.unshift(cur); v = cur.vehicle; }
+    v.make = make.toUpperCase().slice(0, 30); v.model = model.slice(0, 40);
+    var y = parseInt(q.get('year'), 10); if (y > 1980 && y < 2100) v.year = y;
+    history.replaceState(null, '', location.pathname + '#home');
+    tab = 'home';
+    if (!v.year) setTimeout(function () { var f = $('#f-year'); if (f) f.focus(); }, 0);
+  })();
   persist();
   takeShared();
   render();

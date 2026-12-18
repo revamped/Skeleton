@@ -485,6 +485,58 @@ at('restore and Pro renewal: worker signs, app verifies', async function () {
   } finally { global.fetch = realFetch; }
 });
 
+// ---- public known-problems pages ----
+t('gotchas: similar model names don\'t borrow problems', function () {
+  var ids = function (make, model, year) { return gotchas.match({ make: make, model: model, year: year }).map(function (h) { return h.rule.id; }); };
+  assert.deepStrictEqual(ids('JEEP', 'Grand Cherokee', 2015), []);
+  assert.ok(ids('JEEP', 'Cherokee', 2015).indexOf('fca-24-tigershark') >= 0);
+  assert.ok(ids('FORD', 'Transit Connect', 2015).indexOf('ford-35-pump') < 0);
+  assert.ok(ids('FORD', 'Transit', 2016).indexOf('ford-35-pump') >= 0);
+});
+t('problems pages: valid, linked, and true to the rules', function () {
+  var fs = require('fs'), os = require('os');
+  var MP = require(path.join(__dirname, 'make-pages.js'));
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ab-pages-'));
+  var cp = require('child_process');
+  cp.execFileSync(process.execPath, [path.join(__dirname, 'make-pages.js'), 'https://example.test/app/', dir]);
+  var b = MP.build(), app = path.join(__dirname, '..');
+  assert.ok(b.pages.length > 200 && b.models.length > 150, b.pages.length + ' pages');
+  var covered = {}; b.models.forEach(function (m) { m.issues.forEach(function (e) { covered[e.rule.id] = 1; }); });
+  assert.strictEqual(Object.keys(covered).length, gotchas.RULES.length, 'every rule has pages');
+  var bad = [];
+  b.pages.forEach(function (p) {
+    var html = fs.readFileSync(path.join(dir, p.url, 'index.html'), 'utf8');
+    assert.strictEqual((html.match(/<h1>/g) || []).length, 1, p.url);
+    assert.ok(/<title>[^<]{20,}<\/title>/.test(html) && /<meta name="description" content="[^"]{50,}"/.test(html), p.url);
+    assert.ok(html.indexOf('<link rel="canonical" href="https://example.test/app/' + p.url + '">') >= 0, p.url);
+    (html.match(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g) || []).forEach(function (x) { JSON.parse(x.replace(/<\/?script[^>]*>/g, '')); });
+    var re = /href="([^"]*)"/g, m;
+    while ((m = re.exec(html))) {
+      if (/^[a-z]+:/.test(m[1]) || /^#/.test(m[1])) continue;
+      m[1] = m[1].split(/[?#]/)[0];
+      var target = path.normalize(path.join(dir, p.url, m[1]));
+      if (/\/$/.test(m[1]) || m[1] === '') target = path.join(target, 'index.html');
+      var rel = path.relative(dir, target);
+      if (!fs.existsSync(target) && !fs.existsSync(path.join(app, rel))) bad.push(p.url + ' -> ' + m[1]);
+    }
+  });
+  assert.deepStrictEqual(bad, [], 'broken links');
+  var gc = fs.readFileSync(path.join(dir, 'problems/jeep/grand-cherokee/index.html'), 'utf8');
+  assert.ok(!/Tigershark/.test(gc) && /3\.6/.test(gc), 'Grand Cherokee page only has its own problems');
+  var rogue = fs.readFileSync(path.join(dir, 'problems/nissan/rogue/index.html'), 'utf8');
+  assert.ok(/Jatco CVT judder/.test(rogue) && /\$3,500–\$6,000/.test(rogue) && /CVT automatic transmission only/.test(rogue) && /\?make=NISSAN&amp;model=Rogue#home/.test(rogue));
+  assert.ok(/40 km\/h \(25 mph\)/.test(rogue), 'speeds in both units');
+  var sm = fs.readFileSync(path.join(dir, 'sitemap.xml'), 'utf8');
+  assert.strictEqual((sm.match(/<loc>/g) || []).length, b.pages.length + 1);
+  fs.rmSync(dir, { recursive: true, force: true });
+  // The committed pages match the rules: run `node appraiser/tools/make-pages.js` after changing gotchas.js.
+  var stale = b.pages.filter(function (p) {
+    var f = path.join(app, p.url, 'index.html');
+    return !fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== p.html;
+  }).map(function (p) { return p.url; });
+  assert.deepStrictEqual(stale, [], 'problems pages are out of date: run node appraiser/tools/make-pages.js');
+});
+
 asyncTests.reduce(function (p, x) {
   return p.then(function () { return x[1](); }).then(function () { n++; console.log('ok', x[0]); });
 }, Promise.resolve()).then(function () { console.log('\n' + n + ' tests passed'); }, function (e) { console.error('FAIL', e); process.exit(1); });

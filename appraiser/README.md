@@ -114,6 +114,20 @@ There are no accounts: a purchase gives a signed token, and the app checks it. W
 4. After a purchase, the worker confirms the payment and redirects to the app with `#unlock=<token>`. The app checks the signature with the public key, so a pass can't be forged by editing browser storage.
 5. Optional: partner links (a history report, a mobile inspection) go in `js/config.js` under `partners`. They appear on the report, labelled as partner links.
 
+## Public "known problems" pages (`problems/`)
+
+These are static pages for search engines and for sharing, generated from the same rules the app uses (`js/data/gotchas.js`). There's one for each model, make and problem, plus an index, 248 pages in all, and `sitemap.xml`. Each model page has:
+- the problems by model year
+- for each problem: what fails and why, when it applies (engine, transmission), how to check on a test drive and when, a typical repair cost, and a question for the seller
+- questions to send the seller and the basics for any used car
+- a "Check this car with Buddy" button that opens the app with the make and model filled in (`?make=…&model=…`)
+
+They use plain HTML and CSS (`css/pages.css`), with no JavaScript, canonical links, Open Graph tags, and FAQ and breadcrumb structured data.
+
+- **Rebuild after changing a rule:** `node appraiser/tools/make-pages.js [site-url]`. The site URL defaults to `https://revamped.github.io/Skeleton/appraiser/`. The unit tests fail if the committed pages are out of date.
+- **Models:** the list of models and the years they were sold is in `CATALOG` in `tools/make-pages.js`. A model gets a page when at least one rule matches it.
+- **Search engines:** the app's service worker leaves these pages alone. Once this is on the live site, submit `sitemap.xml` in Google Search Console and Bing Webmaster Tools; GitHub Pages can't serve a `robots.txt` for a project folder.
+
 ## How the loop is planned (`js/route.js`)
 
 1. **Start point**: the seller's address (OpenStreetMap Nominatim), the phone's GPS, or a typed `lat, lon`.
@@ -153,6 +167,7 @@ There are no accounts: a purchase gives a signed token, and the app checks it. W
 | `STRATEGY.md` | Competitors, business model, pricing, growth and roadmap |
 | `js/app.js` | The screens (Home, Before you go, Inspect, Drive, Price, Report) and the paywall |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and installation (`tools/make-icons.py` redraws the icons) |
+| `tools/make-pages.js`, `css/pages.css`, `problems/`, `sitemap.xml` | Public known-problems pages: generator, styles and the generated pages |
 | `tools/test.js` | Unit tests: `node appraiser/tools/test.js` |
 | `tools/e2e.js` | Browser test of the whole flow, with the services mocked: `node appraiser/tools/e2e.js [screenshot-dir]` (needs Playwright) |
 

@@ -3,7 +3,7 @@
  * background. Map, routing and VIN requests always go to the network (they need live data).
  * Bump CACHE when the file list changes.
  */
-var CACHE = 'appraiser-v6';
+var CACHE = 'appraiser-v7';
 var APP = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/config.js', 'js/data/checklists.js', 'js/data/gotchas.js', 'js/data/dtc.js', 'js/obd.js', 'js/shield.js', 'js/listing.js', 'js/ocr.js', 'js/vin.js', 'js/route.js', 'js/score.js', 'js/store.js', 'js/market.js', 'js/pass.js', 'js/ui.js', 'js/app.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png'];
@@ -21,6 +21,9 @@ self.addEventListener('fetch', function (e) {
   // "Share to Appraiser Buddy" from another app (Android, installed app): keep what was shared, then open the import.
   if (req.method === 'POST' && /\/share\/?$/.test(new URL(req.url).pathname)) { e.respondWith(takeShare(req)); return; }
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // Only the app itself opens from the cache; other pages in scope (like the public problems pages) load normally.
+  var path = new URL(req.url).pathname, root = new URL(self.registration.scope).pathname;
+  if (req.mode === 'navigate' && path !== root && path !== root + 'index.html') return;
   var key = req.mode === 'navigate' ? 'index.html' : req;
   e.respondWith(caches.open(CACHE).then(function (c) {
     return c.match(key, { ignoreSearch: true }).then(function (hit) {

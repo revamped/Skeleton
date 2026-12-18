@@ -80,8 +80,10 @@ Status: **Built** = in the app now (`appraiser/`). **Next** = before or right af
     - a "move to another phone" link
     - a Deal Pass bought on another phone can be used for a car here
 
+13. **Public "known problems" pages:** 248 static pages built from the app's rules. Each model page has its problems by year, symptoms, how to check on a test drive, repair costs and seller questions, plus a button that opens the app with that car filled in. There are also pages for each make and each problem, structured data and a sitemap. This is the main SEO channel (section 6).
+
 ### Next (to launch)
-13. **Public "known problems" pages** for each model, generated from our data (the main SEO channel, section 6).
+14. **Grow the problem data:** the pages and the app grow with every rule. Aim for about 150 rules covering the 100 best-selling used models, plus recall lookups by VIN.
 
 ### Later
 14. **Record the cold start.** Record the first seconds of the engine starting, with a guide to what a chain rattle, lifter tick or belt squeal sounds like. Later, AI sound classification.
@@ -191,11 +193,11 @@ The stores don't publish exact search numbers and don't use hashtags. Ranking co
 - **App stores:** impressions → installs, keyword rankings
 
 ## 10. Order of work
-1. **Done:** the inspection, the loop, known issues, price check, report and offer, Buddy design, passes (demo mode), computer check, scam shield and seller questions, listing import (link, screenshots, share), Pro, restore my pass.
+1. **Done:** the inspection, the loop, known issues, price check, report and offer, Buddy design, passes (demo mode), computer check, scam shield and seller questions, listing import (link, screenshots, share), Pro, restore my pass, known-problems pages.
 2. **Next:**
    - connect Stripe (three Payment Links, customer portal), deploy the pass worker with restore emails, and deploy the listing reader
    - test the computer check on real adapters and cars (Vgate, Veepeak, Vlinker; CAN and older protocols)
-   - SEO model pages
+   - submit the sitemap to Google and Bing once the app is live, then track which model pages bring visitors
    - analytics
    - store listings with the ASO keywords
 3. **Then:** cold-start recording, true cost of ownership, phone a friend, paperwork, AI photos, hands-free audio and phone sensors, owner mode, the native iOS app.

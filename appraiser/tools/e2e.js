@@ -441,6 +441,25 @@ function osrm() {
   ['Corolla', '$5,200', '160,000 km', 'logged in'].forEach(function (x) { assert.ok(sl.indexOf(x) >= 0, x + ' in ' + sl); });
   assert.ok(!/share=1/.test(p4.url()), 'share flag removed');
   assert.strictEqual(await p4.evaluate(function () { return caches.has('ab-share'); }), false, 'shared data cleaned up');
+  // Public problems pages load as themselves even with the app's service worker active, and their button starts a check.
+  await p4.goto(base + 'problems/nissan/rogue/');
+  assert.ok(/Used Nissan Rogue problems by year/.test(await p4.textContent('h1')), 'problems page, not the app');
+  assert.ok(await p4.evaluate(function () { return !!navigator.serviceWorker.controller; }), 'service worker is active');
+  if (SHOTS) await p4.screenshot({ path: path.join(SHOTS, '13-problems-page.png'), fullPage: true });
+  await p4.click('.cta >> nth=0 >> a');
+  await p4.waitForSelector('.hero >> text=What year is it?');
+  assert.strictEqual(await p4.evaluate(function () { return document.activeElement.id; }), 'f-year');
+  await p4.fill('#f-year', '2015');
+  await p4.press('#f-year', 'Tab');
+  await p4.waitForSelector('.gotchas >> text=Jatco CVT judder');
+  assert.strictEqual(await p4.inputValue('#f-make'), 'Nissan');
+  assert.strictEqual(await p4.inputValue('#f-model'), 'Rogue');
+  assert.ok(!/make=/.test(p4.url()), 'link parameters removed');
+  await p4.goto(base + 'problems/');
+  assert.ok(await p4.locator('.makes a').count() > 20);
+  await p4.click('.makes a:has-text("Jeep")');
+  await p4.click('.models a:has-text("Grand Cherokee")');
+  assert.ok(!/Tigershark/.test(await p4.textContent('main')));
   await ctx4.close();
 
   assert.deepStrictEqual(errors, []);
