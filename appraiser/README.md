@@ -62,12 +62,30 @@ The app has five tabs. Buddy, the mascot, gives a tip in plain language at each 
 | Test-drive loop planning and Google Maps hand-off | — |
 | Median price of your listings | Fair price for this car's mileage, and whether the asking price is too high |
 | Score, verdict, list of problems | Repair totals, offer ladder, offer script, PDF/share |
+| Garage: list of saved cars | Pro: your logo on reports, client name, flip profit, deal status, CSV export |
 
 There are two passes, both one-time with nothing to renew:
 - **Deal Pass** ($7.99): one car, forever
 - **Car Hunt Pass** ($14.99): every car for 30 days
 
-**Pro** ($12.99 a month) is planned for flippers and inspectors. Prices are set in `js/config.js`.
+**Pro** ($12.99 a month, cancel anytime) is for flippers and inspectors. It includes:
+- every paid feature on unlimited cars
+- **Your business** (in Settings): your name, phone, email, website and logo appear at the top of every report and PDF, with "Prepared for" (the client) and the inspection date
+- **Flip math** on the report: profit if you buy at your target, and at your walk-away price, after repairs and fees
+- **Garage** status for each car (looking, offer made, bought, passed, sold), profit at a glance, and a **spreadsheet export** (CSV). Everyone gets the Garage list of saved cars.
+
+The app renews Pro on its own while the Stripe subscription is active: a few days before the token runs out, it asks the server for a new one.
+
+Prices are set in `js/config.js`.
+
+### Restoring passes (no accounts)
+
+Settings → **Passes & purchases** lists your passes and has three options:
+- **Restore purchases:** type the email used at checkout. The server finds those purchases in Stripe and emails a link that restores them. The reply is the same whether or not anything was found, so it doesn't reveal who has bought what.
+- **Move to another phone:** shares or copies a link carrying your signed passes. Keep it private: anyone with it gets them.
+- **Deal Pass from another phone:** a Deal Pass is tied to one car. If that car isn't saved on this phone, Home offers to use the pass for the current car, once.
+
+The paywall also has an "Already bought a pass? Restore it" link.
 
 ### Turning on the listing reader
 
@@ -87,7 +105,12 @@ There are no accounts: a purchase gives a signed token, and the app checks it. W
    - `STRIPE_SECRET_KEY`: a restricted key that can read Checkout Sessions
    - `PRIVATE_JWK`: the private key from step 1
    - `APP_URL`
-   - `LINK_CAR`, `LINK_HUNT`, `LINK_PRO`: the Payment Link IDs
+   - `LINK_CAR`, `LINK_HUNT`, `LINK_PRO`: the Payment Link IDs (Pro's link is for a monthly subscription)
+   - `RESEND_API_KEY` and `MAIL_FROM` for restore emails (Resend; any email API works with a small change to `sendMail`)
+   - `APP_ORIGIN`, for example `https://revamped.github.io`
+
+   Then set `server` in `js/config.js` to the worker's address. Add a Cloudflare rate-limiting rule on `/restore`, for example 5 requests per minute per IP.
+   - Optional: turn on Stripe's customer portal and put its login link in `js/config.js` as `portal`. Pro subscribers can then update their card or cancel from Settings.
 4. After a purchase, the worker confirms the payment and redirects to the app with `#unlock=<token>`. The app checks the signature with the public key, so a pass can't be forged by editing browser storage.
 5. Optional: partner links (a history report, a mobile inspection) go in `js/config.js` under `partners`. They appear on the report, labelled as partner links.
 
@@ -126,7 +149,7 @@ There are no accounts: a purchase gives a signed token, and the app checks it. W
 | `js/shield.js` | Seller questions, message builder, listing parser, scam phrases, risk assessment, official lookups |
 | `js/ui.js` | Buddy mascot, icons, progress rings |
 | `js/obd.js`, `js/data/dtc.js` | OBD2 over Web Bluetooth: ELM327 session, response parsers, scan, analysis, simulator; trouble-code meanings |
-| `server/claim-worker.js`, `tools/make-keys.js` | Payment claim endpoint and signing-key generator |
+| `server/claim-worker.js`, `tools/make-keys.js` | Pass server (claim after checkout, restore by email, Pro renewal) and signing-key generator |
 | `STRATEGY.md` | Competitors, business model, pricing, growth and roadmap |
 | `js/app.js` | The screens (Home, Before you go, Inspect, Drive, Price, Report) and the paywall |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and installation (`tools/make-icons.py` redraws the icons) |

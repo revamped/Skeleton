@@ -11,11 +11,11 @@
   var cur = list.filter(function (a) { return a.id === ST.current(); })[0] || list[0];
   if (!cur) { cur = ST.blank(); list.unshift(cur); }
   var TABS = ['home', 'inspect', 'drive', 'price', 'report'];
-  var tab = TABS.concat('prep').indexOf(location.hash.slice(1)) >= 0 ? location.hash.slice(1) : 'home';
+  var tab = TABS.concat('prep', 'garage').indexOf(location.hash.slice(1)) >= 0 ? location.hash.slice(1) : 'home';
   var openSec = {}, openHow = {};
   var planning = false, planMsg = '', planErr = '', decodeMsg = '';
   var imp = { busy: false, msg: '', frac: 0, err: '', found: null, meta: null, changes: [], picks: {} };
-  var showDetails = false;
+  var showDetails = false, openCard = {};
 
   var $ = function (s, el) { return (el || document).querySelector(s); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -131,11 +131,11 @@
   // ---------- render ----------
   function render() {
     document.querySelectorAll('.tabbar button').forEach(function (b) {
-      var on = b.dataset.tab === (tab === 'prep' ? 'home' : tab);
+      var on = b.dataset.tab === (tab === 'prep' || tab === 'garage' ? 'home' : tab);
       b.classList.toggle('on', on);
       b.setAttribute('aria-current', on ? 'page' : 'false');
     });
-    $('#main').innerHTML = ({ home: homeTab, prep: prepTab, inspect: inspectTab, drive: driveTab, price: priceTab, report: reportTab })[tab]();
+    $('#main').innerHTML = ({ home: homeTab, prep: prepTab, garage: garageTab, inspect: inspectTab, drive: driveTab, price: priceTab, report: reportTab })[tab]();
     renderTop();
     loadThumbs();
   }
@@ -144,6 +144,7 @@
       return '<option value="' + a.id + '"' + (a.id === cur.id ? ' selected' : '') + '>' + esc(title(a)) + '</option>';
     }).join('');
     var p = PASS.active(cur.id);
+    if (!p && PASS.isPro()) p = { kind: 'pro' };
     $('#pass-chip').innerHTML = p ? I('check') + (p.kind === 'car' ? 'Deal Pass' : p.kind === 'pro' ? 'Pro' : 'Hunt Pass') + (p.demo ? ' (demo)' : '') : I('spark') + 'Free';
     $('#pass-chip').classList.toggle('on', !!p);
   }
@@ -161,6 +162,7 @@
       ? '<b>Hi, I\'m Buddy!</b> Let\'s check out a used car together. No car knowledge needed: I\'ll tell you what to look at, what it means, and what to pay.'
       : nextStep(w, d, comps);
     h += '<section class="hero">' + U.buddy(hasCar ? 'happy' : 'party', 92) + '<div class="bubble big">' + greet + '</div></section>';
+    h += movedPassBanner();
 
     h += '<section class="card"><div class="card-head"><h2>' + (hasCar ? esc(title(cur)) : 'Which car are we looking at?') + '</h2></div>' +
       '<div class="vin-row">' + field('vin', 'VIN (on the dash or door frame)', v.vin, 'maxlength="17" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="17 characters"') +
@@ -193,7 +195,9 @@
       step('price', '3', 'Check the price', 'Compare with similar cars for sale', Math.min(comps, 3) / 3, comps + '/3') +
       step('report', '4', 'Make your offer', 'Score, repair costs and what to say', res.coverage, res.checked ? res.score + '' : '–') +
       '</div></section>';
+    if (list.length > 1) h += '<button class="card garage-link" data-act="tab" data-tab="garage">' + I('report') + '<span><b>Your garage</b><small>' + list.length + ' cars: compare scores and offers</small></span>' + I('arrow', 'chev') + '</button>';
 
+    h += passesCard() + businessCard();
     h += '<details class="card settings"><summary>' + I('gear') + '<h2>Settings & saved cars</h2></summary><div class="grid">' +
       select('s-units', 'Units', settings.units, [['km', 'km and km/h'], ['mi', 'miles and mph']]) +
       field('s-currency', 'Currency symbol', settings.currency, 'maxlength="4"') +
@@ -648,7 +652,7 @@
     var res = S.compute(allItems(), cur.state, v.asking, paid() ? m : null);
     var tone = res.verdict.tone;
     var mood = !res.checked ? 'think' : tone === 'good' ? 'party' : tone === 'bad' ? 'worry' : 'happy';
-    var h = '<section class="card report-hero ' + tone + '"><div class="score-wrap"><div class="ring ' + tone + '" style="--p:' + res.score + '"><span>' + (res.checked ? res.score : '–') + '</span></div>' +
+    var h = brandHeader() + (paid() ? '' : movedPassBanner()) + '<section class="card report-hero ' + tone + '"><div class="score-wrap"><div class="ring ' + tone + '" style="--p:' + res.score + '"><span>' + (res.checked ? res.score : '–') + '</span></div>' +
       '<div><p class="eyebrow">' + esc(title(cur)) + '</p><p class="verdict ' + tone + '">' + (res.checked ? esc(res.verdict.label) : 'Nothing checked yet') + '</p>' +
       '<p class="muted small">' + res.checked + ' of ' + res.total + ' checks done</p></div>' + U.buddy(mood, 64) + '</div>';
     if (res.checked && res.coverage < 0.6) h += '<p class="note-line warn">Less than 60% of the checks are done, so this score may change.</p>';
@@ -685,6 +689,7 @@
         '<button class="btn" data-act="print">Save PDF</button></div>';
     }
     h += '</section>';
+    h += flipCard(res);
     h += partnerCard(res);
     h += '<p class="small muted center">Repair figures are rough independent-shop ranges for negotiating, not quotes. For anything major, get a mechanic\'s pre-purchase inspection.</p>';
     return h;
@@ -705,6 +710,162 @@
     return '<section class="card"><h2>Before you hand over money</h2><div class="row-btns">' + items.join('') + '</div><p class="small muted">Partner links: we may earn a commission, at no extra cost to you.</p></section>';
   }
 
+  // ---------- passes: restore, transfer, Deal Pass from another phone ----------
+  function kindName(k) { return k === 'car' ? 'Deal Pass' : k === 'hunt' ? 'Car Hunt Pass' : 'Pro'; }
+  function movedPassBanner() {
+    if (paid()) return '';
+    var orphan = PASS.unattached(list.map(function (a) { return a.id; })).filter(function (p) { return !p.demo; })[0];
+    if (!orphan) return '';
+    return '<section class="card moved" id="moved-pass">' + I('spark') + '<div><b>You have a Deal Pass from another phone.</b><p class="small">It was for a car that isn\'t saved here. Use it to unlock ' + esc(title(cur)) + '?</p>' +
+      '<button class="btn primary" data-act="attach-pass" data-sid="' + esc(orphan.sid) + '">Use it for this car</button></div></section>';
+  }
+  function passesCard() {
+    var all = PASS.list(), now = Date.now();
+    var h = '<details class="card passes" id="passes-card" data-card="passes"' + (openCard.passes ? ' open' : '') + '><summary>' + I('lock') + '<h2>Passes & purchases</h2></summary>';
+    if (!all.length) h += '<p class="muted small">No passes on this phone yet.</p>';
+    else h += '<ul class="pass-list">' + all.map(function (p) {
+      var car = p.kind === 'car' ? list.filter(function (a) { return a.id === (p.moved || p.car); })[0] : null;
+      var left = p.exp ? Math.ceil((p.exp - now) / 864e5) : null;
+      return '<li><b>' + kindName(p.kind) + (p.demo ? ' (demo)' : '') + '</b><small>' +
+        (p.kind === 'car' ? (car ? esc(title(car)) : 'A car from another phone') : 'Every car') + ' · ' +
+        (left == null ? 'never expires' : left > 0 ? left + ' day' + (left > 1 ? 's' : '') + ' left' + (p.kind === 'pro' ? ', renews automatically' : '') : 'ended') + '</small></li>';
+    }).join('') + '</ul>';
+    h += '<div class="row-btns"><button class="btn" data-act="restore">Restore purchases</button>' +
+      (PASS.live().length ? '<button class="btn" data-act="transfer">Move to another phone</button>' : '') +
+      (PASS.isPro() && CFG.portal ? '<a class="btn" href="' + esc(CFG.portal) + '" target="_blank" rel="noopener">Manage Pro subscription</a>' : '') + '</div></details>';
+    return h;
+  }
+  function openRestore() {
+    var el = $('#sheet'), can = !!(CFG.server || PASS.CONFIG.server);
+    el.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="rs-title"><button class="icon-btn close" data-act="close-sheet" aria-label="Close">' + I('close') + '</button>' +
+      '<div class="pw-head">' + U.buddy('happy', 72) + '<h2 id="rs-title">Restore your passes</h2><p class="muted">New phone, or cleared your browser? Type the email you used to pay and I\'ll send you a link that brings your passes back.</p></div>' +
+      '<div id="restore-body">' + (can
+        ? '<label class="field"><span>Email used at checkout</span><input id="restore-email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>' +
+          '<div class="row-btns"><button class="btn primary wide" data-act="restore-send">Email me a restore link</button></div>'
+        : '<p class="note-line warn">Restoring by email works once payments are connected. Passes bought in demo mode stay on this phone.</p>') + '</div>' +
+      '<p class="small muted center">No account needed: Stripe already knows what you bought. Open the link on the phone you want to use.</p></div>';
+    el.hidden = false; document.body.classList.add('no-scroll');
+    var f = $('#restore-email'); if (f) f.focus();
+  }
+  function sendRestore() {
+    var input = $('#restore-email'), b = $('[data-act=restore-send]');
+    b.disabled = true; b.textContent = 'Sending…';
+    PASS.restore(input.value).then(function () {
+      $('#restore-body').innerHTML = '<div class="risk good">' + I('check') + '<div><b>Check your email</b><p class="small">If <b>' + esc(input.value.trim()) + '</b> has any passes, the link is on its way. It can take a minute; check spam too.</p></div></div>';
+    }, function (e) { b.disabled = false; b.textContent = 'Email me a restore link'; toast(e.message); });
+  }
+  function transfer() {
+    var link = PASS.transferLink(location.href);
+    if (!link) { toast('No passes to move.'); return; }
+    var done = function () { toast('Link copied. Open it on the other phone. Keep it private: it carries your passes.'); };
+    if (navigator.share) navigator.share({ title: 'My Appraiser Buddy passes', url: link }).catch(function () { copyText(link); done(); });
+    else { copyText(link); done(); }
+  }
+
+  // ---------- Pro: your business on reports, flip math, garage ----------
+  function biz() { return settings.biz || {}; }
+  function businessCard() {
+    var b = biz(), pro = PASS.isPro();
+    var h = '<details class="card biz" id="biz-card" data-card="biz"' + (openCard.biz ? ' open' : '') + '><summary>' + I('spark') + '<h2>Your business</h2><span class="tag">Pro</span></summary>';
+    if (!pro) return h + '<p class="small">Inspecting cars for clients or flipping them? <b>Pro</b> puts your business name, logo and contact details on every report, and adds a garage with deal status, flip profit and a spreadsheet export.</p>' + lockBtn('See Pro') + '</details>';
+    h += '<p class="muted small">Shown at the top of your reports and PDFs.</p><div class="grid">' +
+      field('b-name', 'Business name', b.name, 'autocomplete="organization"') + field('b-phone', 'Phone', b.phone, 'type="tel" autocomplete="tel"') +
+      field('b-email', 'Email', b.email, 'type="email" autocomplete="email"') + field('b-web', 'Website', b.web, 'type="url" inputmode="url"') + '</div>' +
+      '<div class="logo-row">' + (b.logo ? '<img class="biz-logo" src="' + esc(b.logo) + '" alt="Your logo">' : '') +
+      '<label class="btn">' + I('camera') + (b.logo ? 'Change logo' : 'Add your logo') + '<input type="file" accept="image/*" data-act="biz-logo" hidden></label>' +
+      (b.logo ? '<button class="link" data-act="biz-logo-del">Remove</button>' : '') + '</div></details>';
+    return h;
+  }
+  function brandHeader() {
+    var b = biz();
+    if (!PASS.isPro() || !b.name) return '';
+    var contact = [b.phone, b.email, b.web].filter(Boolean).map(esc).join(' · ');
+    return '<section class="card biz-head" id="brand-card"><div class="brand-row">' + (b.logo ? '<img class="biz-logo" src="' + esc(b.logo) + '" alt="">' : '') +
+      '<div><b>' + esc(b.name) + '</b>' + (contact ? '<small>' + contact + '</small>' : '') + '</div></div>' +
+      '<div class="grid">' + field('c-client', 'Prepared for', cur.client, 'autocomplete="off" placeholder="Client name"') +
+      field('c-date', 'Inspection date', cur.inspected || new Date().toISOString().slice(0, 10), 'type="date"') + '</div>' +
+      '<p class="print-only small">Vehicle inspection report by ' + esc(b.name) + ' for ' + esc(cur.client || 'the buyer') + ', ' + esc(cur.inspected || new Date().toISOString().slice(0, 10)) + '.</p></section>';
+  }
+  function flip(res, a) {
+    a = a || cur;
+    var o = res.offer, resale = +a.resale || 0, fees = +a.fees || 0;
+    if (!resale || !o || o.none || o.target == null) return null;
+    var fix = Math.round((res.repair[0] + res.repair[1]) / 2);
+    return { resale: resale, fix: fix, fees: fees, atTarget: resale - o.target - fix - fees, atWalk: resale - o.walkaway - fix - fees, buy: o.target };
+  }
+  function flipCard(res) {
+    if (!PASS.isPro()) return '';
+    var f = flip(res);
+    var h = '<section class="card flip" id="flip-card"><div class="card-head"><h2>Flip math</h2><span class="tag">Pro</span></div><div class="grid">' +
+      field('c-resale', 'You could sell it for', cur.resale, 'inputmode="numeric" placeholder="' + esc(settings.currency) + '"') +
+      field('c-fees', 'Fees, detailing, safety', cur.fees, 'inputmode="numeric" placeholder="' + esc(settings.currency) + '0"') + '</div><div id="flip-out">' + flipOut(f) + '</div></section>';
+    return h;
+  }
+  function flipOut(f) {
+    if (!f) return '<p class="small muted">Add the asking price and what you could resell it for to see your profit.</p>';
+    var tone = function (n) { return n >= 1000 ? 'good' : n >= 0 ? 'warn' : 'bad'; };
+    return '<div class="ladder"><div class="' + tone(f.atTarget) + '"><span>Profit if you buy at ' + money(f.buy) + '</span><b>' + money(f.atTarget) + '</b></div>' +
+      '<div class="' + tone(f.atWalk) + '"><span>At your walk-away price</span><b>' + money(f.atWalk) + '</b></div></div>' +
+      '<p class="small muted">Resale ' + money(f.resale) + ' − buy − repairs (about ' + money(f.fix) + ')' + (f.fees ? ' − fees ' + money(f.fees) : '') + '.</p>';
+  }
+  function summary(a) {
+    var keep = cur; cur = a;
+    try {
+      var m = market(), res = S.compute(allItems(), a.state, a.vehicle.asking, m);
+      return { res: res, market: m, flip: flip(res, a) };
+    } finally { cur = keep; }
+  }
+  var STATUS = [['looking', 'Looking'], ['offered', 'Offer made'], ['bought', 'Bought'], ['passed', 'Passed'], ['sold', 'Sold']];
+  function garageTab() {
+    var pro = PASS.isPro();
+    var h = tip('happy', '<b>Your garage.</b> Every car you\'ve checked, side by side. Tap one to open it.');
+    h += '<section class="card"><div class="card-head"><h2>' + list.length + ' car' + (list.length > 1 ? 's' : '') + '</h2>' + (pro ? '<button class="btn" data-act="csv">Export spreadsheet</button>' : '<span class="tag">Pro: status, profit, export</span>') + '</div><ul class="garage">';
+    list.forEach(function (a) {
+      var sm = summary(a), r = sm.res, show = PASS.has(a.id) || pro;
+      h += '<li class="g-car' + (a.id === cur.id ? ' current' : '') + '" data-car="' + esc(a.id) + '"><button class="g-open" data-act="open-car">' +
+        U.ring(r.checked ? r.score / 100 : 0, r.checked ? String(r.score) : '–', r.verdict.tone === 'good' ? 'full' : r.verdict.tone === 'bad' ? 'bad' : '') +
+        '<span><b>' + esc(title(a)) + '</b><small>' + (a.vehicle.asking ? 'Asking ' + money(a.vehicle.asking) : 'No price yet') + (r.checked ? ' · ' + esc(r.verdict.label.split(':')[0]) : '') + '</small>' +
+        (r.offer && r.offer.target != null && !r.offer.none ? '<small>Aim for ' + (show ? money(r.offer.target) : '<span class="blur">$00,000</span>') + '</small>' : '') + '</span></button>';
+      if (pro) {
+        h += '<div class="g-pro"><select data-act="car-status" aria-label="Status">' + STATUS.map(function (x) { return '<option value="' + x[0] + '"' + ((a.status || 'looking') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>' +
+          (sm.flip ? '<span class="pill ' + (sm.flip.atTarget >= 1000 ? 'good' : sm.flip.atTarget >= 0 ? 'warn' : 'bad') + '">Profit ' + money(sm.flip.atTarget) + '</span>' : '') + '</div>';
+      }
+      h += '</li>';
+    });
+    h += '</ul>' + (pro ? '' : '<div class="unlock-row">' + lockBtn('Track deals with Pro') + '</div>') + '</section>';
+    return h;
+  }
+  function csv() {
+    var head = ['Car', 'VIN', 'Year', 'Make', 'Model', 'Trim', 'Odometer', 'Asking', 'Score', 'Verdict', 'Repairs low', 'Repairs high', 'Fair price', 'Open at', 'Aim for', 'Walk away above', 'Status', 'Resale', 'Profit at aim', 'Ad link', 'Updated'];
+    var rows = list.map(function (a) {
+      var sm = summary(a), r = sm.res, v = a.vehicle, o = r.offer || {};
+      return [title(a), v.vin, v.year, v.make && V.titleCase(v.make), v.model, v.trim, v.odo, v.asking, r.checked ? r.score : '', r.checked ? r.verdict.label : '',
+        r.repair[0], r.repair[1], sm.market && sm.market.fair ? Math.round(sm.market.fair) : '', o.opening, o.target, o.walkaway,
+        (STATUS.filter(function (x) { return x[0] === (a.status || 'looking'); })[0] || [])[1], a.resale, sm.flip ? sm.flip.atTarget : '', a.ad && a.ad.url, new Date(a.updated).toISOString().slice(0, 10)];
+    });
+    var text = [head].concat(rows).map(function (r) {
+      return r.map(function (c) { c = c == null ? '' : String(c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(',');
+    }).join('\r\n');
+    var url = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' })), a = document.createElement('a');
+    a.href = url; a.download = 'appraiser-buddy-cars-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    return text;
+  }
+  // Logos stay PNG (keeps transparency), at most 320 px.
+  function setLogo(file) {
+    new Promise(function (res, rej) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var k = Math.min(1, 320 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); res(c.toDataURL('image/png'));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('That file isn\'t an image the browser can read')); };
+      img.src = url;
+    }).then(function (url) { settings.biz = biz(); settings.biz.logo = url; ST.saveSettings(settings); render(); }, function (e) { toast(e.message); });
+  }
+
   // ---------- paywall ----------
   function openPaywall() {
     var pr = CFG.prices || PASS.CONFIG.prices, demo = PASS.demo();
@@ -716,7 +877,9 @@
       plan('hunt', 'Car Hunt Pass', pr.hunt, 'Every car you check for 30 days', true) +
       plan('car', 'Deal Pass', pr.car, 'Just this car, forever', false) + '</div>' +
       '<p class="small muted center">One-time payment. <b>No subscription, nothing renews.</b><br>For comparison: a history report is $30–50, a mobile inspection about $220.</p>' +
-      '<p class="small center"><button class="link" data-act="pro-info">Flipping cars or inspecting for clients? Pro is ' + esc(pr.pro) + '</button></p>' +
+      '<div class="pro-plan"><div><b>Pro</b> <span class="tag">For flippers & inspectors</span><small>Unlimited cars, your logo on reports, deal tracking, flip profit and spreadsheet export. Cancel anytime.</small></div>' +
+      '<button class="btn" data-act="buy" data-kind="pro">' + esc(pr.pro) + '</button></div>' +
+      '<p class="small center"><button class="link" data-act="restore">Already bought a pass? Restore it</button></p>' +
       (demo ? '<p class="small center demo-note">Demo mode: payments aren\'t connected yet, so choosing a pass unlocks it for testing.</p>' : '') + '</div>';
     el.hidden = false;
     document.body.classList.add('no-scroll');
@@ -801,7 +964,13 @@
       else if (act === 'paywall') openPaywall();
       else if (act === 'close-sheet') closeSheet();
       else if (act === 'buy') buy(b.dataset.kind);
-      else if (act === 'pro-info') { if (PASS.checkoutUrl('pro', cur.id)) buy('pro'); else toast('Pro is coming soon: unlimited cars and branded reports for your customers.'); }
+      else if (act === 'restore') openRestore();
+      else if (act === 'restore-send') sendRestore();
+      else if (act === 'transfer') transfer();
+      else if (act === 'attach-pass') { if (PASS.attach(b.dataset.sid, cur.id)) { render(); toast('Deal Pass moved to this car'); } }
+      else if (act === 'open-car') { cur = list.filter(function (a) { return a.id === b.closest('[data-car]').dataset.car; })[0] || cur; decodeMsg = planErr = planMsg = ''; persist(); go('home'); }
+      else if (act === 'csv') { csv(); toast('Spreadsheet downloaded'); }
+      else if (act === 'biz-logo-del') { delete biz().logo; ST.saveSettings(settings); render(); }
       else if (act === 'add-comp') { (cur.comps = cur.comps || []).push({}); persist(); render(); var ins = document.querySelectorAll('.comp input'); if (ins.length) ins[ins.length - 2].focus(); }
       else if (act === 'del-comp') { cur.comps.splice(+b.closest('[data-comp]').dataset.comp, 1); persist(); render(); }
       else if (act === 'copy') copy();
@@ -838,6 +1007,7 @@
     if (!d.dataset) return;
     if (d.dataset.sec) openSec[d.dataset.sec] = d.open;
     if (d.dataset.more) showDetails = d.open;
+    if (d.dataset.card) openCard[d.dataset.card] = d.open;
     if (d.dataset.leg && d.open && +d.dataset.leg !== cur.leg) {
       cur.leg = +d.dataset.leg; persist();
       document.querySelectorAll('details.leg').forEach(function (x) { x.classList.toggle('current', x === d); });
@@ -848,6 +1018,8 @@
     var el = e.target, act = el.dataset.act, itemEl = el.closest('[data-item]'), id = itemEl && itemEl.dataset.item;
     if (act === 'pick') { cur.state[id].issue = el.value; delete cur.state[id].cost; persist(); rerow(id); return; }
     if (act === 'photo') { addPhoto(el); return; }
+    if (act === 'biz-logo') { if (el.files && el.files[0]) setLogo(el.files[0]); return; }
+    if (act === 'car-status') { var ca = list.filter(function (a) { return a.id === el.closest('[data-car]').dataset.car; })[0]; if (ca) { ca.status = el.value; ST.save(list); } return; }
     if (act === 'import-shots') { if (el.files && el.files.length) importShots(el.files); return; }
     if (act === 'imp-pick') { imp.picks[el.dataset.f] = el.checked; return; }
     if (act === 'q-toggle') {
@@ -860,6 +1032,10 @@
     if (el.dataset.compF) { $('#market-card').innerHTML = marketCard(market()); return; }
     var f = el.dataset.field;
     if (!f) return;
+    if (/^b-/.test(f)) { settings.biz = biz(); settings.biz[f.slice(2)] = el.value.trim(); ST.saveSettings(settings); return; }
+    if (f === 'c-client') { cur.client = el.value.trim(); persist(); return; }
+    if (f === 'c-date') { cur.inspected = el.value; persist(); return; }
+    if (f === 'c-resale' || f === 'c-fees') return;
     if (f === 's-units') { settings.units = el.value; ST.saveSettings(settings); render(); return; }
     if (f === 's-voice') { settings.voice = el.value === 'on'; ST.saveSettings(settings); return; }
     if (f === 's-currency') { settings.currency = el.value.trim() || '$'; ST.saveSettings(settings); render(); return; }
@@ -880,6 +1056,11 @@
       if (c[0] > c[1]) c[1] = c[0];
       s.cost = c; persist();
     } else if (el.id === 'addr') { cur.addr = el.value; persist(); }
+    else if (el.dataset.field === 'c-resale' || el.dataset.field === 'c-fees') {
+      cur[el.dataset.field.slice(2)] = parseInt(el.value.replace(/[^\d]/g, ''), 10) || null; persist();
+      var v0 = cur.vehicle, r0 = S.compute(allItems(), cur.state, v0.asking, paid() ? market() : null);
+      $('#flip-out').innerHTML = flipOut(flip(r0));
+    }
     else if (act === 'listing') { prep().listing = el.value; persist(); refreshRisk(); }
     else if (act === 'ad-photo') { prep().photo = el.value.trim(); persist(); $('#img-links').innerHTML = imgLinks(prep().photo); }
     else if (act === 'q-answer') { prep().answers[el.closest('[data-q]').dataset.q] = el.value; persist(); }
@@ -987,7 +1168,17 @@
   $('#pass-chip').addEventListener('click', function () { if (!paid()) openPaywall(); else toast('Your pass is active for this car.'); });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () {});
 
-  PASS.claimFromUrl().then(function (p) { if (p) { render(); toast('Thanks! Your pass is active.'); } }, function (e) { toast(e.message); });
+  function claimLink() {
+    PASS.claimFromUrl().then(function (got) {
+      if (!got || !got.length) return;
+      render();
+      toast(got.length > 1 ? 'Restored ' + got.length + ' passes' : 'Thanks! Your ' + kindName(got[0].kind) + ' is active.');
+    }, function (e) { toast(e.message); });
+  }
+  claimLink();
+  // A restore or transfer link opened in a tab where the app is already open only changes the #part.
+  window.addEventListener('hashchange', function () { if (/unlock=/.test(location.hash)) claimLink(); });
+  PASS.refreshPro().then(function (r) { if (r.length) render(); }, function () {});
   persist();
   takeShared();
   render();

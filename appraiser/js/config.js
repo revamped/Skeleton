@@ -6,6 +6,11 @@ window.AB_CONFIG = {
   prices: { car: '$7.99', hunt: '$14.99', pro: '$12.99/mo' },
   checkout: { car: '', hunt: '', pro: '' },
   publicKeyJwk: null,
+  // The pass server (server/claim-worker.js), e.g. 'https://passes.example.workers.dev'. Used for "Restore purchases"
+  // and for renewing Pro. Empty: restore is unavailable (demo).
+  server: '',
+  // Stripe customer portal login link, so Pro subscribers can update their card or cancel. Empty: hidden.
+  portal: '',
   // Listing reader (server/listing-worker.js), e.g. 'https://listing.example.workers.dev/listing'. Empty: links are
   // read from the address only, and the app suggests screenshots.
   listingProxy: '',

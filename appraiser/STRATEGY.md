@@ -68,9 +68,19 @@ Status: **Built** = in the app now (`appraiser/`). **Next** = before or right af
    - **Share sheet:** a shortcut that makes the app the place people send every ad they're considering.
 10. **Questions to send the seller before you go (free).** Tailored to the car: drivetrain, mileage (timing belt, major repairs), AWD, age (rust), EV battery, and one question per known issue (13 rules have their own wording). Each question comes with a private "what a worrying answer sounds like" note. You can copy, share or text the message, which ends with an optional "Sent with Appraiser Buddy" line. Their answers are saved into the report.
 
+11. **Pro plan for flippers and inspectors ($12.99 a month, cancel anytime):**
+    - unlimited cars
+    - your business name, logo and contact details on every report, with the client's name and inspection date
+    - flip math: profit at your target and walk-away prices
+    - deal status for each car in the Garage, and CSV export
+
+    It renews itself while the subscription is active. Stripe's customer portal handles card changes and cancelling.
+12. **Restore my pass without accounts:**
+    - by email: we look up the purchases in Stripe and email a restore link, with the same reply whether or not any were found
+    - a "move to another phone" link
+    - a Deal Pass bought on another phone can be used for a car here
+
 ### Next (to launch)
-11. **Pro plan for flippers and inspectors:** unlimited cars and branded PDF reports.
-12. **Restore my pass** from the email receipt (for a new phone or a cleared browser).
 13. **Public "known problems" pages** for each model, generated from our data (the main SEO channel, section 6).
 
 ### Later
@@ -110,7 +120,7 @@ A pass unlocks repair costs for every problem and trouble code, all known issues
 **Why these prices:** the buyer is about to spend $5,000–30,000. A Carfax costs about $45–50 and an inspection about $220, so $8–15 is an easy yes if it saves $100.
 
 ### Recurring and extra revenue
-1. **Pro, about $12.99 a month,** for flippers, small lots and mobile inspectors, who buy cars weekly: unlimited cars, branded reports.
+1. **Pro, $12.99 a month (built),** for flippers, small lots and mobile inspectors, who buy cars weekly. It includes unlimited cars, branded reports, flip math, deal tracking and CSV export. Inspectors charge clients $150–250 a report, so a branded report pays for a month of Pro on the first job.
 2. **OBD2 adapter sales:**
    - affiliate links to recommended Bluetooth LE adapters (wired in: `partners.adapter` in `js/config.js`)
    - later, our own branded adapter bundled with a Car Hunt Pass, as FIXD does with its sensor but without a subscription
@@ -181,11 +191,10 @@ The stores don't publish exact search numbers and don't use hashtags. Ranking co
 - **App stores:** impressions → installs, keyword rankings
 
 ## 10. Order of work
-1. **Done:** the inspection, the loop, known issues, price check, report and offer, Buddy design, passes (demo mode), computer check, scam shield and seller questions, listing import (link, screenshots, share).
+1. **Done:** the inspection, the loop, known issues, price check, report and offer, Buddy design, passes (demo mode), computer check, scam shield and seller questions, listing import (link, screenshots, share), Pro, restore my pass.
 2. **Next:**
-   - connect Stripe and deploy the claim worker
+   - connect Stripe (three Payment Links, customer portal), deploy the pass worker with restore emails, and deploy the listing reader
    - test the computer check on real adapters and cars (Vgate, Veepeak, Vlinker; CAN and older protocols)
-   - Pro features and restore-my-pass
    - SEO model pages
    - analytics
    - store listings with the ASO keywords

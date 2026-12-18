@@ -239,13 +239,65 @@ function osrm() {
   await page.click('.tabbar [data-tab=inspect]');
   await page.waitForSelector('#scan-card .tiles');
 
+  // ---- Pro (demo mode): your business on reports, flip math, garage ----
+  await page.click('.tabbar [data-tab=home]');
+  await page.click('.settings summary');
+  await page.click('[data-act=clear-demo]');
+  await page.click('#pass-chip');
+  assert.ok(await page.isVisible('.pro-plan'));
+  await page.click('.sheet [data-act=restore]');
+  await page.waitForSelector('#restore-body >> text=once payments are connected');
+  await page.click('[data-act=close-sheet]');
+  await page.click('#pass-chip');
+  await page.click('.pro-plan [data-act=buy]');
+  await page.waitForSelector('#pass-chip:has-text("Pro (demo)")');
+  await page.click('#biz-card summary');
+  await page.fill('#f-b-name', 'North Star Inspections');
+  await page.press('#f-b-name', 'Tab');
+  await page.fill('#f-b-phone', '416-555-0100');
+  await page.press('#f-b-phone', 'Tab');
+  await page.setInputFiles('[data-act=biz-logo]', { name: 'logo.png', mimeType: 'image/png', buffer: png });
+  await page.waitForSelector('#biz-card img.biz-logo');
+  await page.click('.tabbar [data-tab=report]');
+  var brand = await page.textContent('#brand-card');
+  assert.ok(/North Star Inspections/.test(brand) && /416-555-0100/.test(brand), brand);
+  await page.fill('#f-c-client', 'Sam Lee');
+  await page.press('#f-c-client', 'Tab');
+  await page.fill('#f-c-resale', '17500');
+  assert.ok(/Profit if you buy at/.test(await page.textContent('#flip-out')));
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '11-report-pro.png'), fullPage: true });
+  await page.click('.tabbar [data-tab=home]');
+  await page.click('.settings summary');
+  await page.click('[data-act=new]');
+  await page.click('[data-act=tab][data-tab=garage]');
+  assert.strictEqual(await page.locator('.g-car').count(), 2);
+  await page.selectOption('.g-car:has-text("Rogue") select', 'offered');
+  assert.ok(/Profit/.test(await page.textContent('.g-car:has-text("Rogue")')));
+  var dl = page.waitForEvent('download');
+  await page.click('[data-act=csv]');
+  var file = await (await dl).path();
+  var rows = fs.readFileSync(file, 'utf8').replace(/^\ufeff/, '').split('\r\n');
+  assert.strictEqual(rows.length, 3);
+  assert.ok(/^Car,VIN,Year/.test(rows[0]));
+  var rogue = rows.filter(function (r) { return /Rogue/.test(r); })[0];
+  assert.ok(/JN8AS5MV4FW123456/.test(rogue) && /Offer made/.test(rogue) && /17500/.test(rogue), rogue);
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, '12-garage.png'), fullPage: true });
+  await page.click('.g-car:has-text("Rogue") [data-act=open-car]');
+  assert.ok(/Rogue/.test(await page.textContent('#pick option:checked')));
+
   // ---- Real purchase tokens (signed) on a fresh page with payments configured ----
   var kp = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   var pub = await webcrypto.subtle.exportKey('jwk', kp.publicKey);
   var ctx2 = await browser.newContext({ viewport: { width: 400, height: 860 } });
-  await ctx2.route(/js\/config\.js/, function (r) {
+  ctx2._cfgRoute = function (r) {
     r.fulfill({ contentType: 'text/javascript', body: 'window.AB_CONFIG=' + JSON.stringify({ prices: { car: '$7.99', hunt: '$14.99', pro: '$12.99/mo' },
-      checkout: { car: 'https://buy.stripe.com/test_car', hunt: 'https://buy.stripe.com/test_hunt', pro: '' }, publicKeyJwk: { kty: 'EC', crv: 'P-256', x: pub.x, y: pub.y }, partners: {} }) + ';' });
+      checkout: { car: 'https://buy.stripe.com/test_car', hunt: 'https://buy.stripe.com/test_hunt', pro: '' }, publicKeyJwk: { kty: 'EC', crv: 'P-256', x: pub.x, y: pub.y }, partners: {}, server: 'https://srv.test' }) + ';' });
+  };
+  await ctx2.route(/js\/config\.js/, ctx2._cfgRoute);
+  var restoreAsked = [];
+  await ctx2.route(/srv\.test\/restore/, function (r) {
+    restoreAsked.push(JSON.parse(r.request().postData()));
+    r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"ok":true}' });
   });
   var p2 = await ctx2.newPage();
   p2.on('pageerror', function (e) { errors.push(e.message); });
@@ -266,9 +318,42 @@ function osrm() {
   var stripeUrl = await nav;
   assert.ok(/^https:\/\/buy\.stripe\.com\/test_hunt\?client_reference_id=[a-z0-9]+$/.test(stripeUrl), stripeUrl);
   await p2.goto(base + '#unlock=' + await token({ kind: 'hunt', sid: 'cs_real', exp: Date.now() + 30 * 864e5 }, kp.privateKey));
-  await p2.waitForSelector('#toast:has-text("Your pass is active")');
+  await p2.waitForSelector('#toast:has-text("Your Car Hunt Pass is active")');
   assert.ok(/Hunt Pass/.test(await p2.textContent('#pass-chip')));
   assert.ok(!/unlock=/.test(p2.url()), 'token removed from the address bar');
+
+  // Restore by email (the server is mocked here; tools/test.js runs the real worker).
+  await p2.click('.tabbar [data-tab=home]');
+  await p2.click('#passes-card summary');
+  assert.ok(/Car Hunt Pass/.test(await p2.textContent('.pass-list')) && /days? left/.test(await p2.textContent('.pass-list')));
+  await p2.click('#passes-card [data-act=restore]');
+  await p2.fill('#restore-email', 'Pat@Example.com');
+  await p2.click('[data-act=restore-send]');
+  await p2.waitForSelector('#restore-body >> text=Check your email');
+  assert.deepStrictEqual(restoreAsked, [{ email: 'pat@example.com' }]);
+  await p2.click('[data-act=close-sheet]');
+  // Move to another phone: the transfer link carries the signed pass.
+  var transferLink = await p2.evaluate(function () { return AB.pass.transferLink(location.href); });
+  assert.ok(/#unlock=[\w-]+\.[\w-]+$/.test(transferLink), transferLink);
+  await p2.click('#passes-card [data-act=transfer]');
+  await p2.waitForSelector('#toast:has-text("Open it on the other phone")');
+  var ctx6 = await browser.newContext({ viewport: { width: 400, height: 860 } });
+  await ctx6.route(/js\/config\.js/, function (r) { ctx2._cfgRoute(r); });
+  var p6 = await ctx6.newPage();
+  p6.on('pageerror', function (e) { errors.push(e.message); });
+  // A Deal Pass bought on another phone, for a car that isn't saved here.
+  await p6.goto(base + '#unlock=' + await token({ kind: 'car', sid: 'cs_deal', car: 'car-on-old-phone' }, kp.privateKey));
+  await p6.waitForSelector('#moved-pass');
+  assert.ok(/Free/.test(await p6.textContent('#pass-chip')));
+  await p6.click('[data-act=attach-pass]');
+  await p6.waitForSelector('#pass-chip:has-text("Deal Pass")');
+  assert.strictEqual(await p6.locator('#moved-pass').count(), 0);
+  await p6.goto(transferLink.replace(/^[^#]+/, base));
+  await p6.waitForSelector('#toast:has-text("Car Hunt Pass is active")');
+  await p6.click('#passes-card summary');
+  var pl = await p6.textContent('.pass-list');
+  assert.ok(/Deal Pass/.test(pl) && /Car Hunt Pass/.test(pl), pl);
+  await ctx6.close();
   await ctx2.close();
 
   // ---- Import the ad: link (through the listing reader), screenshots (read on the phone), Android share ----

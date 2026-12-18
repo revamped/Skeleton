@@ -398,6 +398,93 @@ t('listing changes: fills blanks, keeps what the VIN said', function () {
   assert.ok(decoded.filter(function (c) { return c.field === 'asking'; })[0].pick);
 });
 
+// ---- passes: restore by email, transfer link, Pro renewal (the real worker with Stripe and email mocked) ----
+at('restore and Pro renewal: worker signs, app verifies', async function () {
+  var { webcrypto } = require('crypto');
+  var P = js('pass.js');
+  var worker = (await import(path.join(__dirname, '..', 'server', 'claim-worker.js'))).default;
+  var kp = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  var pub = await webcrypto.subtle.exportKey('jwk', kp.publicKey), priv = await webcrypto.subtle.exportKey('jwk', kp.privateKey);
+  P.CONFIG.publicKeyJwk = { kty: 'EC', crv: 'P-256', x: pub.x, y: pub.y };
+  P.CONFIG.server = 'https://srv.test/';
+  P._reset();
+  var env = { STRIPE_SECRET_KEY: 'rk_test', PRIVATE_JWK: JSON.stringify(priv), APP_URL: 'https://app.test/', LINK_CAR: 'plink_car', LINK_HUNT: 'plink_hunt', LINK_PRO: 'plink_pro', RESEND_API_KEY: 're_test', MAIL_FROM: 'Buddy <help@app.test>' };
+  var now = Date.now(), sec = function (ms) { return Math.floor(ms / 1000); };
+  var subStatus = 'active';
+  var sessions = {
+    cs_car: { id: 'cs_car', payment_link: 'plink_car', payment_status: 'paid', status: 'complete', client_reference_id: 'car-on-old-phone', created: sec(now - 3 * 864e5) },
+    cs_hunt_old: { id: 'cs_hunt_old', payment_link: 'plink_hunt', payment_status: 'paid', status: 'complete', created: sec(now - 40 * 864e5) },
+    cs_hunt: { id: 'cs_hunt', payment_link: 'plink_hunt', payment_status: 'paid', status: 'complete', created: sec(now - 5 * 864e5) },
+    cs_pro: { id: 'cs_pro', payment_link: 'plink_pro', payment_status: 'paid', status: 'complete', subscription: 'sub_1', created: sec(now - 20 * 864e5) },
+    cs_mug: { id: 'cs_mug', payment_link: 'plink_mug', payment_status: 'paid', status: 'complete', created: sec(now) }
+  };
+  var mails = [], realFetch = global.fetch;
+  global.fetch = async function (url, opts) {
+    url = String(url);
+    var reply = function (o, st) { return new Response(JSON.stringify(o), { status: st || 200, headers: { 'Content-Type': 'application/json' } }); };
+    assert.ok(!/api\.stripe\.com/.test(url) || opts.headers.Authorization === 'Bearer rk_test');
+    if (/checkout\/sessions\?/.test(url)) {
+      var email = decodeURIComponent(url.match(/customer_details%5Bemail%5D=([^&]+)|customer_details\[email\]=([^&]+)/).slice(1).filter(Boolean)[0]);
+      return reply({ data: email === 'pat@example.com' ? Object.values(sessions) : [] });
+    }
+    var m = url.match(/checkout\/sessions\/(cs_\w+)$/);
+    if (m) return sessions[m[1]] ? reply(sessions[m[1]]) : reply({ error: {} }, 404);
+    if (/subscriptions\/sub_1$/.test(url)) return reply({ id: 'sub_1', status: subStatus, items: { data: [{ current_period_end: sec(now + 12 * 864e5) }] } });
+    if (/api\.resend\.com/.test(url)) { mails.push(JSON.parse(opts.body)); return reply({ id: 'm1' }); }
+    if (/^https:\/\/srv\.test\//.test(url)) return worker.fetch(new Request(url, opts), env);
+    throw new Error('unexpected fetch ' + url);
+  };
+  try {
+    // Restore by email: one email with a link carrying the three live passes (the expired hunt and unknown product are left out).
+    var r = await P.restore(' Pat@Example.com ');
+    assert.deepStrictEqual(r, { ok: true });
+    assert.strictEqual(mails.length, 1);
+    assert.deepStrictEqual(mails[0].to, ['pat@example.com']);
+    var link = mails[0].text.match(/https:\/\/app\.test\/#unlock=(\S+)/)[1];
+    assert.ok(/Deal Pass, Car Hunt Pass \(until/.test(mails[0].text) && /Pro \(until/.test(mails[0].text), mails[0].text);
+    var got = await P.claimTokens(link.split('~'));
+    assert.deepStrictEqual(got.map(function (p) { return p.kind; }).sort(), ['car', 'hunt', 'pro']);
+    var proPass = got.filter(function (p) { return p.kind === 'pro'; })[0];
+    assert.ok(Math.abs(proPass.exp - (now + 14 * 864e5)) < 5000, 'Pro runs to the billing period end plus grace');
+    assert.ok(P.isPro());
+    // Unknown address: same answer, a "nothing found" email, no tokens.
+    assert.deepStrictEqual(await P.restore('nobody@example.com'), { ok: true });
+    assert.ok(/couldn't find any/.test(mails[1].text) && !/unlock=/.test(mails[1].text));
+    await assert.rejects(P.restore('not-an-email'), /email address/);
+    // A forged or edited token is refused; good ones in the same link still count.
+    var forged = link.split('~')[0].replace(/^./, 'x');
+    var mixed = await P.claimTokens([forged, link.split('~')[1]]);
+    assert.strictEqual(mixed.length, 1);
+    await assert.rejects(P.claimTokens([forged]), /isn't valid|damaged/);
+    // The Deal Pass's car isn't on this phone: it can be moved to a car here, once.
+    assert.deepStrictEqual(P.unattached(['car-here']).map(function (p) { return p.sid; }), ['cs_car']);
+    assert.ok(!P.has('car-here') || P.active('car-here').kind !== 'car');
+    assert.ok(P.attach('cs_car', 'car-here'));
+    assert.deepStrictEqual(P.unattached(['car-here']), []);
+    // Transfer link: every live pass, signed tokens only.
+    var tl = P.transferLink('https://app.test/#home');
+    assert.strictEqual(tl.split('#unlock=')[0], 'https://app.test/');
+    assert.strictEqual(tl.split('#unlock=')[1].split('~').length, 3);
+    // Claiming again keeps the car the Deal Pass was moved to.
+    await P.claimTokens(link.split('~'));
+    assert.strictEqual(P.list().filter(function (p) { return p.sid === 'cs_car'; })[0].moved, 'car-here');
+    // /claim after checkout redirects back to the app with a token.
+    var c = await worker.fetch(new Request('https://srv.test/claim?session_id=cs_hunt'), env);
+    assert.strictEqual(c.status, 302);
+    assert.ok(/^https:\/\/app\.test\/#unlock=[\w-]+\.[\w-]+$/.test(c.headers.get('location')));
+    assert.strictEqual((await worker.fetch(new Request('https://srv.test/claim?session_id=cs_hunt_old'), env)).status, 402);
+    // Pro renewal: nothing to do while far from expiry; renews close to it; stops when the subscription is cancelled.
+    assert.deepStrictEqual(await P.refreshPro(), []);
+    var renewed = await P.refreshPro(undefined, proPass.exp - 864e5);
+    assert.strictEqual(renewed.length, 1);
+    subStatus = 'canceled';
+    var res = await worker.fetch(new Request('https://srv.test/pro', { method: 'POST', body: JSON.stringify({ sid: 'cs_pro' }) }), env);
+    assert.strictEqual(res.status, 402);
+    assert.deepStrictEqual(await P.refreshPro(undefined, proPass.exp - 864e5), []);
+    assert.strictEqual((await worker.fetch(new Request('https://srv.test/pro', { method: 'POST', body: JSON.stringify({ sid: 'cs_car' }) }), env)).status, 400);
+  } finally { global.fetch = realFetch; }
+});
+
 asyncTests.reduce(function (p, x) {
   return p.then(function () { return x[1](); }).then(function () { n++; console.log('ok', x[0]); });
 }, Promise.resolve()).then(function () { console.log('\n' + n + ' tests passed'); }, function (e) { console.error('FAIL', e); process.exit(1); });
