@@ -488,10 +488,23 @@ at('restore and Pro renewal: worker signs, app verifies', async function () {
 // ---- public known-problems pages ----
 t('gotchas: similar model names don\'t borrow problems', function () {
   var ids = function (make, model, year) { return gotchas.match({ make: make, model: model, year: year }).map(function (h) { return h.rule.id; }); };
-  assert.deepStrictEqual(ids('JEEP', 'Grand Cherokee', 2015), []);
+  assert.ok(ids('JEEP', 'Grand Cherokee', 2015).indexOf('fca-24-tigershark') < 0 && ids('JEEP', 'Grand Cherokee', 2015).indexOf('fca-948te') < 0);
   assert.ok(ids('JEEP', 'Cherokee', 2015).indexOf('fca-24-tigershark') >= 0);
   assert.ok(ids('FORD', 'Transit Connect', 2015).indexOf('ford-35-pump') < 0);
   assert.ok(ids('FORD', 'Transit', 2016).indexOf('ford-35-pump') >= 0);
+});
+t('gotchas: top-seller rules land on the right cars', function () {
+  var ids = function (q) { return gotchas.match(q).map(function (h) { return h.rule.id; }); };
+  assert.ok(ids({ make: 'JEEP', model: 'Grand Cherokee', year: 2016, disp: 5.7 }).indexOf('fca-hemi-lifter') >= 0);
+  assert.ok(ids({ make: 'TOYOTA', model: 'Tundra', year: 2023, disp: 3.4 }).indexOf('toyota-v35a') >= 0);
+  assert.ok(ids({ make: 'TOYOTA', model: 'Tundra', year: 2023, disp: 3.4, fuel: 'hybrid' }).indexOf('toyota-v35a') < 0, 'recall skips the hybrid');
+  assert.ok(ids({ make: 'TOYOTA', model: 'Prius', year: 2010, fuel: 'hybrid' }).indexOf('any-hybrid-battery') >= 0);
+  assert.ok(ids({ make: 'TOYOTA', model: 'Camry', year: 2010, fuel: 'gas' }).indexOf('any-hybrid-battery') < 0);
+  assert.ok(ids({ make: 'CHEVY', model: 'Silverado 1500', year: 2022, disp: 6.2 }).indexOf('gm-l87-recall') >= 0);
+  assert.ok(ids({ make: 'CHEVROLET', model: 'Silverado 1500', year: 2022, disp: 5.3 }).indexOf('gm-l87-recall') < 0);
+  assert.ok(ids({ make: 'CHEVROLET', model: 'Bolt EV', year: 2019, fuel: 'ev' }).indexOf('chevy-bolt-battery') >= 0);
+  assert.ok(ids({ make: 'BMW', model: '335i', year: 2009 }).indexOf('bmw-n54') >= 0);
+  assert.ok(ids({ make: 'BMW', model: '328i', year: 2009 }).indexOf('bmw-n54') < 0);
 });
 t('problems pages: valid, linked, and true to the rules', function () {
   var fs = require('fs'), os = require('os');

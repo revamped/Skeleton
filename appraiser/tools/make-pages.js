@@ -22,33 +22,35 @@ var LAST = 2025;
 // Models people shop for used in Canada and the US, with the years they were sold there (approximate).
 // ev: battery-electric. Only models that match at least one rule get a page.
 var CATALOG = {
-  NISSAN: [['Altima', 1993], ['Sentra', 1982], ['Rogue', 2008], ['Versa', 2007], ['Versa Note', 2014, 2019], ['Pathfinder', 1987], ['Murano', 2003], ['Juke', 2011, 2017], ['Kicks', 2018], ['Qashqai', 2017], ['X-Trail', 2005, 2006], ['Maxima', 1982], ['Quest', 1993, 2017], ['Leaf', 2011, null, 'ev']],
-  FORD: [['Focus', 2000, 2018], ['Fiesta', 2011, 2019], ['Escape', 2001], ['Fusion', 2006, 2020], ['Edge', 2007, 2024], ['Explorer', 1991], ['Transit Connect', 2010, 2023], ['Bronco Sport', 2021], ['Flex', 2009, 2019], ['Taurus', 1986, 2019], ['Transit', 2015], ['F-150', 1975], ['Expedition', 1997], ['F-250', 1999], ['Mustang', 1965], ['Ranger', 2019], ['Mustang Mach-E', 2021, null, 'ev']],
+  NISSAN: [['Altima', 1993], ['Sentra', 1982], ['Rogue', 2008], ['Versa', 2007], ['Versa Note', 2014, 2019], ['Pathfinder', 1987], ['Murano', 2003], ['Juke', 2011, 2017], ['Kicks', 2018], ['Qashqai', 2017], ['X-Trail', 2005, 2006], ['Maxima', 1982], ['Quest', 1993, 2017], ['Frontier', 1998], ['Xterra', 2000, 2015], ['Leaf', 2011, null, 'ev']],
+  FORD: [['Focus', 2000, 2018], ['Fiesta', 2011, 2019], ['Escape', 2001], ['Fusion', 2006, 2020], ['Edge', 2007, 2024], ['Explorer', 1991], ['Transit Connect', 2010, 2023], ['Bronco Sport', 2021], ['Flex', 2009, 2019], ['Taurus', 1986, 2019], ['Transit', 2015], ['F-150', 1975], ['Expedition', 1997], ['F-250', 1999], ['F-350', 1999], ['Excursion', 2000, 2005], ['Mustang', 1965], ['Ranger', 2019], ['Mustang Mach-E', 2021, null, 'ev']],
   LINCOLN: [['MKC', 2015, 2019], ['MKX', 2007, 2018], ['MKT', 2010, 2019], ['MKS', 2009, 2016], ['MKZ', 2007, 2020], ['Navigator', 1998], ['Aviator', 2020]],
   HYUNDAI: [['Sonata', 1989], ['Santa Fe', 2001], ['Tucson', 2005], ['Elantra', 1992], ['Kona', 2018], ['Veloster', 2012, 2022], ['Accent', 1995, 2022], ['Ioniq 5', 2022, null, 'ev'], ['Kona Electric', 2019, null, 'ev']],
   KIA: [['Optima', 2001, 2020], ['Sorento', 2003], ['Sportage', 1995], ['Forte', 2010], ['Soul', 2010], ['Seltos', 2021], ['Rio', 2001, 2023], ['Niro EV', 2019, null, 'ev'], ['EV6', 2022, null, 'ev']],
-  MAZDA: [['Mazda3', 2004], ['Mazda5', 2006, 2015], ['Mazda6', 2003, 2021], ['CX-7', 2007, 2012], ['CX-9', 2007, 2023], ['Tribute', 2001, 2011], ['Protege', 1990, 2003], ['MPV', 1989, 2006], ['RX-8', 2004, 2011], ['Mazdaspeed3', 2007, 2013]],
-  HONDA: [['CR-V', 1997], ['Civic', 1973], ['Accord', 1976], ['Odyssey', 1995], ['Pilot', 2003], ['Element', 2003, 2011], ['Ridgeline', 2006]],
-  ACURA: [['MDX', 2001], ['TL', 1996, 2014], ['CL', 1997, 2003], ['RL', 1996, 2012], ['RDX', 2007]],
-  TOYOTA: [['Camry', 1983], ['RAV4', 1996], ['Corolla', 1968], ['Matrix', 2003, 2014], ['Highlander', 2001], ['Solara', 1999, 2008], ['Tacoma', 1995], ['Tundra', 2000], ['Sequoia', 2001], ['Prius', 2001]],
+  MAZDA: [['Mazda3', 2004], ['Mazda5', 2006, 2015], ['Mazda6', 2003, 2021], ['CX-7', 2007, 2012], ['CX-9', 2007, 2023], ['Tribute', 2001, 2011], ['Protege', 1990, 2003], ['MPV', 1989, 2006], ['RX-8', 2004, 2011], ['Mazdaspeed3', 2007, 2013], ['CX-5', 2013], ['CX-3', 2016, 2021]],
+  HONDA: [['CR-V', 1997], ['Civic', 1973], ['Accord', 1976], ['Odyssey', 1995], ['Pilot', 2003], ['Element', 2003, 2011], ['Ridgeline', 2006], ['Passport', 2019]],
+  ACURA: [['MDX', 2001], ['TL', 1996, 2014], ['CL', 1997, 2003], ['RL', 1996, 2012], ['RDX', 2007], ['TLX', 2015]],
+  TOYOTA: [['Camry', 1983], ['RAV4', 1996], ['Corolla', 1968], ['Matrix', 2003, 2014], ['Highlander', 2001], ['Solara', 1999, 2008], ['Tacoma', 1995], ['Tundra', 2000], ['Sequoia', 2001], ['Sienna', 1998], ['Avalon', 1995, 2022], ['Prius', 2001, null, 'hybrid']],
+  LEXUS: [['IS 250', 2006, 2015], ['ES 350', 2007, 2018], ['RX 350', 2007], ['LX 600', 2022]],
   SCION: [['tC', 2005, 2016], ['xB', 2004, 2015]],
   SUBARU: [['Forester', 1998], ['Outback', 1995], ['Legacy', 1990], ['Impreza', 1993], ['Baja', 2003, 2006], ['Tribeca', 2006, 2014], ['Crosstrek', 2013], ['WRX', 2002], ['Ascent', 2019]],
-  CHEVROLET: [['Cruze', 2011, 2019], ['Sonic', 2012, 2020], ['Trax', 2013], ['Equinox', 2005], ['Malibu', 1997], ['Captiva', 2012, 2015], ['Traverse', 2009], ['Impala', 2000, 2020], ['Camaro', 2010, 2024], ['Silverado', 1999], ['Tahoe', 1995], ['Suburban', 1992], ['Colorado', 2004], ['Corvette', 1997], ['Bolt EV', 2017, 2023, 'ev']],
+  CHEVROLET: [['Cruze', 2011, 2019], ['Sonic', 2012, 2020], ['Trax', 2013], ['Equinox', 2005], ['Malibu', 1997], ['Captiva', 2012, 2015], ['Traverse', 2009], ['Impala', 2000, 2020], ['Camaro', 2010, 2024], ['Silverado', 1999], ['Tahoe', 1995], ['Suburban', 1992], ['Colorado', 2004], ['Corvette', 1997], ['Blazer', 2019], ['Avalanche', 2002, 2013], ['Bolt EV', 2017, 2023, 'ev']],
   GMC: [['Terrain', 2010], ['Acadia', 2007], ['Sierra', 1999], ['Yukon', 1992], ['Canyon', 2004]],
   BUICK: [['Encore', 2013], ['LaCrosse', 2005, 2019], ['Regal', 2011, 2020], ['Enclave', 2008]],
-  CADILLAC: [['CTS', 2003, 2019], ['SRX', 2004, 2016], ['Escalade', 1999], ['CT6', 2016, 2020]],
+  CADILLAC: [['CTS', 2003, 2019], ['ATS', 2013, 2019], ['XTS', 2013, 2019], ['SRX', 2004, 2016], ['Escalade', 1999], ['CT6', 2016, 2020]],
   PONTIAC: [['G6', 2005, 2010], ['Torrent', 2006, 2009]],
   SATURN: [['Vue', 2002, 2010], ['Aura', 2007, 2009], ['Outlook', 2007, 2010]],
-  JEEP: [['Cherokee', 2014, 2023], ['Renegade', 2015, 2023], ['Compass', 2007], ['Grand Cherokee', 1993], ['Wrangler', 1987]],
+  JEEP: [['Cherokee', 2014, 2023], ['Renegade', 2015, 2023], ['Compass', 2007], ['Grand Cherokee', 1993], ['Wrangler', 1987], ['Gladiator', 2020], ['Patriot', 2007, 2017]],
   CHRYSLER: [['200', 2011, 2017], ['Town & Country', 1990, 2016], ['300', 2005, 2023], ['Pacifica', 2017]],
-  DODGE: [['Dart', 2013, 2016], ['Durango', 1998], ['Journey', 2009, 2020], ['Grand Caravan', 1987, 2020], ['Charger', 2006], ['Challenger', 2008, 2023], ['Avenger', 2008, 2014]],
+  DODGE: [['Dart', 2013, 2016], ['Durango', 1998], ['Journey', 2009, 2020], ['Grand Caravan', 1987, 2020], ['Charger', 2006], ['Challenger', 2008, 2023], ['Avenger', 2008, 2014], ['Caliber', 2007, 2012]],
   FIAT: [['500X', 2016, 2023]],
   RAM: [['1500', 2011], ['ProMaster City', 2015, 2022]],
-  VOLKSWAGEN: [['GTI', 2006], ['Jetta', 1980], ['Passat', 1990, 2022], ['Tiguan', 2009], ['CC', 2009, 2017], ['Eos', 2007, 2016], ['Golf', 1985, 2021], ['Beetle', 1998, 2019], ['Routan', 2009, 2014], ['ID.4', 2021, null, 'ev']],
+  VOLKSWAGEN: [['GTI', 2006], ['Jetta', 1980], ['Passat', 1990, 2022], ['Tiguan', 2009], ['CC', 2009, 2017], ['Eos', 2007, 2016], ['Golf', 1985, 2021], ['Beetle', 1998, 2019], ['Routan', 2009, 2014], ['Touareg', 2004, 2017], ['ID.4', 2021, null, 'ev']],
   AUDI: [['A3', 2006], ['A4', 1996], ['A5', 2008], ['Q5', 2009], ['TT', 2000, 2023], ['e-tron', 2019, 2024, 'ev']],
-  BMW: [['128i', 2008, 2013], ['228i', 2014, 2016], ['320i', 2012, 2019], ['328i', 2007, 2016], ['428i', 2014, 2016], ['528i', 2008, 2016], ['X1', 2012], ['X3', 2004], ['X4', 2015], ['Z4', 2003]],
+  BMW: [['128i', 2008, 2013], ['228i', 2014, 2016], ['320i', 2012, 2019], ['328i', 2007, 2016], ['428i', 2014, 2016], ['528i', 2008, 2016], ['135i', 2008, 2013], ['335i', 2007, 2015], ['535i', 2008, 2016], ['550i', 2009, 2016], ['750i', 2009, 2015], ['X1', 2012], ['X3', 2004], ['X4', 2015], ['X5', 2000], ['X6', 2008], ['Z4', 2003]],
   MINI: [['Cooper', 2002], ['Clubman', 2008], ['Countryman', 2011], ['Paceman', 2013, 2016]],
   MITSUBISHI: [['Outlander', 2003], ['Lancer', 2002, 2017], ['RVR', 2011], ['Outlander Sport', 2011], ['Eclipse Cross', 2018], ['Mirage', 2014]],
+  'MERCEDES-BENZ': [['C-Class', 2001], ['E-Class', 1996], ['M-Class', 1998, 2015], ['GL-Class', 2007, 2016], ['CLK-Class', 1998, 2009]],
   TESLA: [['Model 3', 2017, null, 'ev'], ['Model S', 2012, null, 'ev'], ['Model X', 2016, null, 'ev'], ['Model Y', 2020, null, 'ev']]
 };
 var MAKE_NAMES = { BMW: 'BMW', GMC: 'GMC', MINI: 'MINI', RAM: 'Ram', KIA: 'Kia' };
@@ -61,7 +63,7 @@ function slug(s) { return String(s).toLowerCase().replace(/&/g, 'and').replace(/
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function speeds(s) { return String(s).replace(/\{(\d+)\}/g, function (m, n) { return n + ' km/h (' + Math.round(n / 1.609 / 5) * 5 + ' mph)'; }); }
 function money(n) { return '$' + Number(n).toLocaleString('en-US'); }
-function cost(c) { return c && c[1] ? money(c[0]) + '–' + money(c[1]) : 'varies'; }
+function cost(c) { return c && c[1] ? money(c[0]) + '–' + money(c[1]) : 'free at a dealer under the recall'; }
 function years(a, b) { return a === b ? String(a) : a + '–' + b; }
 // Lower-case the first letter only for ordinary words (most titles start with a name: Jatco, PowerShift, Theta II).
 function lowerFirst(s) { return /^(Early|Frame|Rear|Traction)\b/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
@@ -80,10 +82,10 @@ function analyse() {
   var models = [];
   Object.keys(CATALOG).forEach(function (make) {
     CATALOG[make].forEach(function (m) {
-      var name = m[0], from = Math.max(m[1], 1999), to = m[2] || LAST, ev = m[3] === 'ev';
+      var name = m[0], from = Math.max(m[1], 1999), to = m[2] || LAST, ev = m[3] === 'ev', hybrid = m[3] === 'hybrid';
       var byYear = {}, rules = {};
       for (var y = from; y <= to; y++) {
-        var hits = G.match({ make: make, model: name, year: y, fuel: ev ? 'ev' : undefined });
+        var hits = G.match({ make: make, model: name, year: y, fuel: ev ? 'ev' : hybrid ? 'hybrid' : undefined });
         byYear[y] = hits.map(function (h) { return h.rule.id; }).sort();
         hits.forEach(function (h) {
           var e = rules[h.rule.id] = rules[h.rule.id] || { rule: h.rule, from: y, to: y, possible: h.possible };

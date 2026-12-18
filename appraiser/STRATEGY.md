@@ -83,7 +83,7 @@ Status: **Built** = in the app now (`appraiser/`). **Next** = before or right af
 13. **Public "known problems" pages:** 248 static pages built from the app's rules. Each model page has its problems by year, symptoms, how to check on a test drive, repair costs and seller questions, plus a button that opens the app with that car filled in. There are also pages for each make and each problem, structured data and a sitemap. This is the main SEO channel (section 6).
 
 ### Next (to launch)
-14. **Grow the problem data:** the pages and the app grow with every rule. Aim for about 150 rules covering the 100 best-selling used models, plus recall lookups by VIN.
+14. **Grow the problem data:** the pages and the app grow with every rule. Now 73 rules over 220 models (324 pages), including big open recalls (GM L87 6.2, Toyota V35A, Ford 1.5 three-cylinder, Bolt battery), hybrid and EV batteries, and German-car classics. Next: about 150 rules, then recall lookups by VIN through NHTSA so a recall shows for the exact car, not just the model.
 
 ### Later
 14. **Record the cold start.** Record the first seconds of the engine starting, with a guide to what a chain rattle, lifter tick or belt squeal sounds like. Later, AI sound classification.

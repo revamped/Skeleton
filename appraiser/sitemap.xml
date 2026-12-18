@@ -13,6 +13,8 @@
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/nissan/qashqai/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/nissan/maxima/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/nissan/quest/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/nissan/frontier/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/nissan/xterra/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/nissan/leaf/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/focus/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/fiesta/</loc><lastmod>2026-12-18</lastmod></url>
@@ -21,12 +23,15 @@
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/edge/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/explorer/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/transit-connect/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/bronco-sport/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/flex/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/taurus/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/transit/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/f-150/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/expedition/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/f-250/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/f-350/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/excursion/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/mustang/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/ranger/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ford/mustang-mach-e/</loc><lastmod>2026-12-18</lastmod></url>
@@ -64,6 +69,8 @@
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mazda/mpv/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mazda/rx-8/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mazda/mazdaspeed3/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mazda/cx-5/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mazda/cx-3/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/honda/cr-v/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/honda/civic/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/honda/accord/</loc><lastmod>2026-12-18</lastmod></url>
@@ -71,11 +78,13 @@
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/honda/pilot/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/honda/element/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/honda/ridgeline/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/honda/passport/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/acura/mdx/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/acura/tl/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/acura/cl/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/acura/rl/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/acura/rdx/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/acura/tlx/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/toyota/camry/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/toyota/rav4/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/toyota/corolla/</loc><lastmod>2026-12-18</lastmod></url>
@@ -85,7 +94,13 @@
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/toyota/tacoma/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/toyota/tundra/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/toyota/sequoia/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/toyota/sienna/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/toyota/avalon/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/toyota/prius/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/lexus/is-250/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/lexus/es-350/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/lexus/rx-350/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/lexus/lx-600/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/scion/tc/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/scion/xb/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/subaru/forester/</loc><lastmod>2026-12-18</lastmod></url>
@@ -111,6 +126,8 @@
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/chevrolet/suburban/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/chevrolet/colorado/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/chevrolet/corvette/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/chevrolet/blazer/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/chevrolet/avalanche/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/chevrolet/bolt-ev/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/gmc/terrain/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/gmc/acadia/</loc><lastmod>2026-12-18</lastmod></url>
@@ -122,6 +139,8 @@
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/buick/regal/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/buick/enclave/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/cadillac/cts/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/cadillac/ats/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/cadillac/xts/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/cadillac/srx/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/cadillac/escalade/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/cadillac/ct6/</loc><lastmod>2026-12-18</lastmod></url>
@@ -133,6 +152,8 @@
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/jeep/compass/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/jeep/grand-cherokee/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/jeep/wrangler/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/jeep/gladiator/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/jeep/patriot/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/chrysler/200/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/chrysler/town-and-country/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/chrysler/300/</loc><lastmod>2026-12-18</lastmod></url>
@@ -143,6 +164,7 @@
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/dodge/charger/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/dodge/challenger/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/dodge/avenger/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/dodge/caliber/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/fiat/500x/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ram/1500/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/ram/promaster-city/</loc><lastmod>2026-12-18</lastmod></url>
@@ -155,6 +177,7 @@
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/volkswagen/golf/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/volkswagen/beetle/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/volkswagen/routan/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/volkswagen/touareg/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/volkswagen/id-4/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/audi/a3/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/audi/a4/</loc><lastmod>2026-12-18</lastmod></url>
@@ -168,9 +191,16 @@
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/bmw/328i/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/bmw/428i/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/bmw/528i/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/bmw/135i/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/bmw/335i/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/bmw/535i/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/bmw/550i/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/bmw/750i/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/bmw/x1/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/bmw/x3/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/bmw/x4/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/bmw/x5/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/bmw/x6/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/bmw/z4/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mini/cooper/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mini/clubman/</loc><lastmod>2026-12-18</lastmod></url>
@@ -182,6 +212,11 @@
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mitsubishi/outlander-sport/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mitsubishi/eclipse-cross/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mitsubishi/mirage/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mercedes-benz/c-class/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mercedes-benz/e-class/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mercedes-benz/m-class/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mercedes-benz/gl-class/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mercedes-benz/clk-class/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/tesla/model-3/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/tesla/model-s/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/tesla/model-x/</loc><lastmod>2026-12-18</lastmod></url>
@@ -195,6 +230,7 @@
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/honda/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/acura/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/toyota/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/lexus/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/scion/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/subaru/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/chevrolet/</loc><lastmod>2026-12-18</lastmod></url>
@@ -213,40 +249,80 @@
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/bmw/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mini/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mitsubishi/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/mercedes-benz/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/tesla/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/nissan-cvt/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/nissan-smod/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/any-ev-battery/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/nissan-leaf-battery/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/ford-powershift/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/ford-ecoboost-coolant/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/ford-15-3cyl/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/ford-35-pump/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/ford-54-3v/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/ford-10r80/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/ford-explorer-fumes/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/ford-ecoboost-chain/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/ford-60-powerstroke/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/diesel-cp4/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/hk-theta2/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/hk-7dct/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/hk-nu-gamma/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/mazda-rust/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/mazda-ghost-touch/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/mazda-cx7-turbo/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/honda-5at/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/honda-15t/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/honda-crv-vibration/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/honda-r18-block/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/honda-ac-condenser/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/honda-vcm/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/honda-zf9/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/toyota-2az/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/toyota-vvt-hose/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/toyota-rav4-tank/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/toyota-frame/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/toyota-v35a/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/any-hybrid-battery/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/toyota-prius-gen3/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/lexus-is250-carbon/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/subaru-cvt/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/subaru-ej25/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/subaru-fb25/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/subaru-battery-drain/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/gm-14t/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/gm-24-ecotec/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/gm-36-chain/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/gm-shift-park/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/gm-6t75/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/gm-8spd/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/gm-l87-recall/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/gm-afm-lifter/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/gm-53-oil/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/chevy-bolt-battery/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/gm-cue/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/fca-24-tigershark/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/fca-948te/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/jeep-cvt/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/ram-ecodiesel/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/fca-hemi-lifter/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/fca-36-tick/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/fca-tipm/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/jeep-wobble/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/fca-62te/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/vag-ea888/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/vag-dsg/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/vw-tdi-hpfp/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/audi-20t-oil/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/bmw-n20/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/bmw-water-pump/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/bmw-n54/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/bmw-n63/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/mini-prince/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/mitsu-cvt/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/merc-m272/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/merc-bluetec/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/tesla-drive-unit/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/issue/tesla-mcu1/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://revamped.github.io/Skeleton/appraiser/problems/</loc><lastmod>2026-12-18</lastmod></url>
 </urlset>
